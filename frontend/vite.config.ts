@@ -25,6 +25,7 @@ export default defineConfig(({ mode }) => {
 						'script-src': ['self'],
 						'style-src': ['self'],
 						'style-src-attr': ['unsafe-inline'],
+						'media-src': ['self'],
 						'img-src': ['self', 'data:', 'https://res.cloudinary.com'],
 						'font-src': ['self'],
 						'connect-src': ['self', new URL(apiUrl).origin as `${string}.${string}`],

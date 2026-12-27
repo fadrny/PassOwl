@@ -5,6 +5,7 @@
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import ContactCode from '#lib/components/ui/ContactCode.svelte';
 	import CopyButton from '#lib/components/ui/CopyButton.svelte';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
 	import { type Trust, contacts } from '#lib/contacts.svelte.ts';
@@ -140,7 +141,12 @@
 			Známé kontakty ({list.length})
 		</h2>
 		{#if list.length === 0}
-			<p class="text-muted p-5">Kontakt se sem přidá, jakmile s někým začnete sdílet hesla.</p>
+			<EmptyState
+				art={['hands']}
+				title="Zatím nikoho neznáte"
+				text="Kontakt se sem přidá, jakmile s někým začnete sdílet hesla."
+				heading="h3"
+			/>
 		{:else}
 			<ul class="divide-line divide-y">
 				{#each list as [name, contact] (name)}

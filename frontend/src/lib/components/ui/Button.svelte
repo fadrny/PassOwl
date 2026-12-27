@@ -63,7 +63,14 @@
 {#if href}
 	<a {href} class={classes} {onclick}>{@render content()}</a>
 {:else}
-	<button {type} {form} class={classes} disabled={disabled || loading} {onclick}>
+	<button
+		{type}
+		{form}
+		class={classes}
+		disabled={disabled || loading}
+		aria-busy={loading || undefined}
+		{onclick}
+	>
 		{@render content()}
 	</button>
 {/if}

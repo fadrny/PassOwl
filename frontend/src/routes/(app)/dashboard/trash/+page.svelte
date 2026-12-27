@@ -92,7 +92,11 @@
 
 {#if items.length === 0}
 	<div class="card mt-5">
-		<EmptyState title="Koš je prázdný" text="Smazané záznamy tu na vás počkají, než zmizí." />
+		<EmptyState
+			art={['amphora', 'column']}
+			title="Koš je prázdný"
+			text="Smazané záznamy tu na vás počkají, než zmizí."
+		/>
 	</div>
 {:else}
 	<ul class="card divide-line mt-5 divide-y overflow-hidden" aria-label="Koš">

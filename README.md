@@ -16,7 +16,7 @@ the browser, so the server stores data it cannot read. Student project for KPTW2
 - Two-factor login with any authenticator app, trusted devices, recent activity
 - Search, favourites, password and passphrase generator, clipboard cleared after 30 seconds
 - Light and dark mode, computer and phone layout, full keyboard control
-- Its own look: museum engravings and sculpture printed in one ink, see [`frontend/artwork`](frontend/artwork/README.md)
+- Its own look: old engravings and sculpture printed in one ink, some of them alive and a different one on every visit, see [`frontend/artwork`](frontend/artwork/README.md)
 - Automatic lock when idle, 15 minutes by default
 - Encrypted backups, CSV export, import from Bitwarden, 1Password, LastPass, KeePassXC and browsers
 - Change of the master password, sign-out on all devices, account deletion

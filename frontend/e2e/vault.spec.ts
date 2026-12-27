@@ -12,6 +12,7 @@ import {
 	test,
 	unlock
 } from './helpers.ts';
+import { GUARDIANS, HOSTS } from '../src/lib/gallery.ts';
 
 const alice = `alice-${run}`;
 const bob = `bob-${run}`;
@@ -197,7 +198,16 @@ test('an idle vault warns, locks and drops its content', async ({ page }) => {
 	await page.clock.fastForward('01:00');
 	await expect(page.getByText('Trezor je zamčený')).toBeVisible();
 	await expect(page.getByText(SECRETS.title)).toBeHidden();
-	const stored = await page.evaluate(() => ({ ...localStorage, ...sessionStorage }));
+	const stored: Record<string, string> = await page.evaluate(() => ({
+		...localStorage,
+		...sessionStorage
+	}));
+	// Which picture hung at the door last time. Nothing from inside the vault may add to this list.
+	const art = { 'passowl:art:guardian': GUARDIANS, 'passowl:art:host': HOSTS };
+	for (const [key, pictures] of Object.entries(art)) {
+		expect(pictures.map(({ name }) => name)).toContain(stored[key]);
+		delete stored[key];
+	}
 	const own = Object.entries(stored).filter(([key]) => !key.startsWith('sveltekit:'));
 	expect(own).toEqual([['passowl:username', carol]]);
 	expect(JSON.stringify(stored)).not.toContain(SECRETS.title);

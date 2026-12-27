@@ -1,11 +1,31 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import ConfirmDialog from '#lib/components/modals/ConfirmDialog.svelte';
 	import Toaster from '#lib/components/ui/Toaster.svelte';
 	import '../app.css';
 
 	let { children }: { children: Snippet } = $props();
+
+	// Obrazovka se rozpustí v rastru jako na prvních počítačích s okny. V trezoru ne, tam by zdržovala.
+	onNavigate(({ from, to, complete }) => {
+		const inside = [from, to].every((side) => side?.url.pathname.startsWith('/dashboard'));
+		if (
+			inside ||
+			from?.url.pathname === to?.url.pathname ||
+			!document.startViewTransition ||
+			matchMedia('(prefers-reduced-motion: reduce)').matches
+		) {
+			return;
+		}
+		return new Promise((done) => {
+			document.startViewTransition(() => {
+				done();
+				return complete;
+			});
+		});
+	});
 
 	// Na telefonu je dole v aplikaci hlavní nabídka
 	const inApp = $derived(page.url.pathname.startsWith('/dashboard'));

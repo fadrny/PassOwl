@@ -7,7 +7,7 @@
 	<title>Registrace - PassOwl</title>
 </svelte:head>
 
-<AuthCard title="Vytvořit nový účet" guard="athena">
+<AuthCard title="Vytvořit nový účet" guard="host">
 	<RegisterForm />
 	{#snippet footer()}
 		<p class="text-muted">Již máte účet? <a href="/login" class="link">Přihlaste se</a></p>

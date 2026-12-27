@@ -35,6 +35,7 @@
 {#if vault.notes.length === 0}
 	<div class="card mt-5">
 		<EmptyState
+			art={['tablet', 'scroll']}
 			title="Zatím tu nejsou žádné poznámky"
 			text="Hodí se na čísla dokladů, kódy k zámkům nebo licenční klíče. Šifrují se stejně jako hesla."
 		>
@@ -46,7 +47,9 @@
 		<SearchField label="Hledat v poznámkách" bind:value={search} />
 	</div>
 	{#if notes.length === 0}
-		<div class="card"><EmptyState title="Nic nenalezeno" text="Zkuste jiný výraz." /></div>
+		<div class="card">
+			<EmptyState art={['lamp', 'astrolabe']} title="Nic nenalezeno" text="Zkuste jiný výraz." />
+		</div>
 	{:else}
 		<ul class="columns-1 gap-4 sm:columns-2 lg:columns-3" aria-label="Poznámky">
 			{#each notes.slice(0, limit) as note (note.id)}

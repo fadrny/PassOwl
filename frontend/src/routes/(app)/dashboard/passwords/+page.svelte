@@ -120,6 +120,7 @@
 {#if entries.length === 0}
 	<div class="card mt-5">
 		<EmptyState
+			art={['key', 'padlock']}
 			title="Zatím tu nejsou žádná hesla"
 			text="Přidejte první, nebo si přeneste všechna najednou z prohlížeče či jiného správce."
 		>
@@ -159,7 +160,11 @@
 				<EntryList entries={visible} openKey={opened?.key} onOpen={open} />
 			{:else}
 				<div class="card">
-					<EmptyState title="Nic nenalezeno" text="Zkuste jiný výraz nebo zrušte filtr.">
+					<EmptyState
+						art={['lamp', 'astrolabe']}
+						title="Nic nenalezeno"
+						text="Zkuste jiný výraz nebo zrušte filtr."
+					>
 						<Button
 							variant="secondary"
 							onclick={() => {

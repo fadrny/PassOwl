@@ -230,3 +230,33 @@ test('keyboard, unsaved changes and device settings', async ({ page }) => {
 		expect(await theme()).toBe('light');
 	});
 });
+
+test('another guardian stands at the door on every visit', async ({ page }) => {
+	const caption = page.getByText(/Medúzy|Argos|Janus|Kerberos|Sfinga/);
+	let previous = '';
+	for (let visit = 0; visit < 4; visit++) {
+		await page.goto('/login');
+		await expect(caption).toBeVisible();
+		const current = await caption.innerText();
+		expect(current).not.toBe(previous);
+		previous = current;
+	}
+
+	await page.getByRole('button', { name: 'Zastavit pohyb obrazu' }).click();
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Rozhýbat obraz' })).toBeVisible();
+	await expect(page.locator('.living.alive')).toHaveCount(0);
+});
+
+test('nothing moves for people who asked their system for less motion', async ({ page }) => {
+	const videos: string[] = [];
+	page.on('request', (request) => request.url().endsWith('.mp4') && videos.push(request.url()));
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	for (const path of ['/login', '/register']) {
+		await page.goto(path);
+		await expect(page.locator('.living')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Zastavit pohyb obrazu' })).toBeHidden();
+	}
+	await page.waitForLoadState('networkidle');
+	expect(videos).toEqual([]);
+});

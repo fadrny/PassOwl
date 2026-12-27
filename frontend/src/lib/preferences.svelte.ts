@@ -4,6 +4,7 @@ export type LockMinutes = (typeof LOCK_OPTIONS)[number];
 
 const THEME_KEY = 'passowl:theme';
 const LOCK_KEY = 'passowl:lock-minutes';
+const MOTION_KEY = 'passowl:motion';
 
 function read(key: string): string | null {
 	try {
@@ -26,11 +27,17 @@ function write(key: string, value: string | null) {
 class Preferences {
 	theme = $state<Theme>('system');
 	lockMinutes = $state<LockMinutes>(15);
+	/** Pohyblivé obrazy. Kdo má v systému omezený pohyb, je nevidí nikdy. */
+	motion = $state(true);
 
 	constructor() {
 		const theme = read(THEME_KEY);
 		if (theme === 'light' || theme === 'dark') this.theme = theme;
 		this.lockMinutes = LOCK_OPTIONS.find((value) => String(value) === read(LOCK_KEY)) ?? 15;
+		const saving =
+			typeof navigator !== 'undefined' &&
+			(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+		this.motion = read(MOTION_KEY) === null ? !saving : read(MOTION_KEY) === 'on';
 	}
 
 	setTheme(theme: Theme) {
@@ -43,6 +50,11 @@ class Preferences {
 	setLockMinutes(minutes: LockMinutes) {
 		this.lockMinutes = minutes;
 		write(LOCK_KEY, String(minutes));
+	}
+
+	setMotion(motion: boolean) {
+		this.motion = motion;
+		write(MOTION_KEY, motion ? 'on' : 'off');
 	}
 }
 

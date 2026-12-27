@@ -36,6 +36,7 @@
 <div class="card mt-5 overflow-hidden">
 	{#if categories.length === 0}
 		<EmptyState
+			art={['rack', 'capsa']}
 			title="Zatím tu nejsou žádné kategorie"
 			text="Třeba Práce, Rodina nebo Nákupy. Heslo do kategorie zařadíte při úpravě."
 		>

@@ -227,13 +227,16 @@
 
 	/* Ve světlém vzhledu leží zlatá pod inkoustem a trochu vedle, jako z levného tisku */
 	[data-theme='light'] .owl-gold {
-		z-index: -1;
 		translate: 4px -3px;
+	}
+
+	[data-theme='dark'] .owl-gold {
+		z-index: 2;
 	}
 
 	/* Světlá rytina by ve tmě oslňovala */
 	[data-theme='dark'] .glare {
-		opacity: 0.72;
+		color: color-mix(in srgb, var(--on-night) 72%, var(--night));
 	}
 
 	.dither {
@@ -356,9 +359,145 @@
 	}
 }
 
-/* Sova otevře oči: zlatá se dotiskne jako druhá barva */
-.wake {
-	animation: wake 0.5s steps(6) 0.35s backwards;
+/*
+ * Živý tisk: deska, zlatá deska a plátno, na které body kreslí src/lib/living.ts.
+ * Všechny tři mají stejný rozměr, aby se při rozhýbání nic neposunulo.
+ */
+.living-frame {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	container-type: size;
+}
+
+.living {
+	--x: var(--narrow-x);
+	--y: var(--narrow-y);
+	--size: var(--narrow);
+	position: absolute;
+	/* Stejný výpočet jako u background-position: 30 % obrazu leží na 30 % plochy */
+	left: var(--x);
+	top: var(--y);
+	translate: calc(-1 * var(--x)) calc(-1 * var(--y));
+	aspect-ratio: var(--ratio);
+	width: max(var(--size), 100cqw, 100cqh * var(--ratio));
+}
+
+@media (width >= 64rem) {
+	.living {
+		--x: var(--wide-x);
+		--y: var(--wide-y);
+		--size: var(--wide);
+	}
+}
+
+.living canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	image-rendering: pixelated;
+}
+
+.living:not(.alive) canvas,
+.living.alive .still,
+.living .lit {
+	visibility: hidden;
+}
+
+/* Trezor se otevírá: strážce strne a rozsvítí se mu oči */
+.auth:has([aria-busy='true']) .living:not(.moonlit) canvas {
+	visibility: hidden;
+}
+
+.auth:has([aria-busy='true']) .living:not(.moonlit) .still {
+	visibility: visible;
+}
+
+.auth:has([aria-busy='true']) .living .lit {
+	visibility: visible;
+	animation: wake 0.3s steps(4);
+}
+
+/* Obraz se tiskne shora po proužcích a před sebou žene světlo kopírky */
+.printing {
+	animation: print 0.9s steps(18);
+}
+
+.printing::after {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto;
+	height: 6px;
+	background: var(--gold);
+	opacity: 0;
+	animation: scan 0.9s steps(18);
+}
+
+/* Přechod mezi stránkami: stará se rozpadne na body rastru */
+::view-transition-group(root) {
+	animation-duration: 0.32s;
+}
+
+::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+	z-index: 1;
+	mix-blend-mode: normal;
+	animation: dissolve 0.32s steps(1) both;
+}
+
+@keyframes dissolve {
+	0% {
+		mask: conic-gradient(transparent 25%, black 0) 0 0 / 8px 8px;
+	}
+	34% {
+		mask: conic-gradient(black 25%, transparent 0 50%, black 0 75%, transparent 0) 0 0 / 8px 8px;
+	}
+	67% {
+		mask: conic-gradient(black 25%, transparent 0) 0 0 / 8px 8px;
+	}
+	100% {
+		mask: linear-gradient(transparent, transparent);
+	}
+}
+
+/* Obloha se otevře zpoza mince */
+.rising {
+	animation: rise 0.8s steps(12);
+}
+
+.turning {
+	rotate: var(--from);
+	will-change: rotate;
+	animation: turn 420s linear infinite;
+}
+
+/* Sova otevře oči: zlatá se dotiskne jako druhá barva. Pak občas mrkne. */
+.owl-eyes {
+	animation:
+		wake 0.5s steps(6) 0.35s backwards,
+		blink 9s steps(1) 5s infinite;
+}
+
+.motionless .turning {
+	animation-play-state: paused;
+}
+
+.motionless .owl-eyes {
+	animation-name: wake, none;
+}
+
+.flame {
+	transform-origin: 12% 58%;
+	animation: flame 1.1s steps(1) 8;
+}
+
+.rays {
+	animation: rays 1.7s steps(1) 5;
 }
 
 @keyframes wake {
@@ -367,5 +506,81 @@
 	}
 	to {
 		clip-path: inset(0);
+	}
+}
+
+@keyframes print {
+	from {
+		clip-path: inset(0 0 100%);
+	}
+	to {
+		clip-path: inset(0);
+	}
+}
+
+@keyframes scan {
+	from {
+		top: 0;
+		opacity: 1;
+	}
+	to {
+		top: 100%;
+		opacity: 1;
+	}
+}
+
+@keyframes rise {
+	from {
+		clip-path: circle(26%);
+	}
+	to {
+		clip-path: circle(51%);
+	}
+}
+
+@keyframes turn {
+	to {
+		rotate: calc(var(--from) + 360deg);
+	}
+}
+
+/* Oči jsou na 35,6 až 43,1 % výšky desky */
+@keyframes blink {
+	0%,
+	3% {
+		clip-path: inset(0);
+	}
+	0.4%,
+	2.2% {
+		clip-path: inset(38% 0 59%);
+	}
+	0.9% {
+		clip-path: inset(39.3% 0 60.7%);
+	}
+}
+
+@keyframes flame {
+	0% {
+		transform: none;
+	}
+	25% {
+		transform: scale(0.92, 1.05) skewX(-3deg);
+	}
+	50% {
+		transform: scale(1.04, 0.94) skewX(2deg);
+	}
+	75% {
+		transform: scale(0.96, 1.02) skewX(4deg);
+	}
+}
+
+@keyframes rays {
+	0%,
+	60% {
+		opacity: 1;
+	}
+	30%,
+	80% {
+		opacity: 0.45;
 	}
 }

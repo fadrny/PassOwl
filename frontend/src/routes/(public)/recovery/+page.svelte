@@ -66,7 +66,7 @@
 	<title>Obnova přístupu - PassOwl</title>
 </svelte:head>
 
-<AuthCard {title} guard="athena">
+<AuthCard {title} guard="host">
 	{#if newCode && opened}
 		<p class="mb-5">
 			Starý kód se dokončením obnovy zruší. Uložte si nový, pak se změní i hlavní heslo.
