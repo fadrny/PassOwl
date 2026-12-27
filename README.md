@@ -1,78 +1,70 @@
 # PassOwl
 
-**PassOwl** is a secure and user-friendly password and note manager with **end-to-end encryption**. It allows you to safely store, organize, and share sensitive information.
+A password and note manager with end-to-end encryption. Everything is encrypted and decrypted in
+the browser, so the server stores data it cannot read. Student project for KPTW2 and KDBS2.
 
----
+## Features
 
-## Key Features
+- Passwords, notes and categories, with all of their content encrypted, including titles,
+  usernames and addresses
+- Sharing with other users: every share is encrypted for the recipient and signed by the sender,
+  and contacts can be verified by comparing a code
+- Search, sorting, password generator, clipboard cleared after 30 seconds
+- Automatic lock after 15 minutes without activity
 
-* **Secure Storage:** Encrypted passwords and notes that never leave your client unencrypted.
-* **Client-Side Encryption:** Your master password never leaves your device. All encryption happens in your browser.
-* **Category Management:** Organize your credentials with custom categories.
-* **Secure Sharing:** Share passwords with other PassOwl users using asymmetric encryption.
-* **Identity Verification:** Secure login and registration with password hashing and salts.
-* **Personalization:** Upload your own profile picture.
-
----
+How the encryption works, and what it does not protect against, is in [SECURITY.md](SECURITY.md).
 
 ## Technologies
 
-* **Backend:** **FastAPI** (Python), **SQLAlchemy**, **PostgreSQL**.
-* **Frontend:** **SvelteKit**, **Svelte**, **Tailwind CSS**, **Web Crypto API** for client-side encryption, **TypeScript**.
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy, Alembic, PostgreSQL
+- **Frontend:** SvelteKit, Tailwind CSS, TypeScript, Web Crypto API
 
----
+## Run it locally
 
-## Quick Start
+You need Python 3.12, Node.js 22 and Docker (or your own PostgreSQL).
 
-### Prerequisites
+```bash
+git clone https://github.com/fadrny/PassOwl.git
+cd PassOwl
+docker compose up -d
+```
 
-Make sure you have: **Python 3.9+**, **Node.js 18+**, **npm** (or alternative), **PostgreSQL**.
+**Backend**, on http://localhost:8000 (documentation at `/docs`):
 
-### Installation & Run
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate          # Linux and macOS: source .venv/bin/activate
+pip install --require-hashes -r requirements.txt
+cp .env.example .env            # then fill in SECRET_KEY, the file says how
+alembic upgrade head
+python run.py
+```
 
-1.  **Clone the repository:**
-    ```bash
-    git clone [https://github.com/fadrny/PassOwl.git](https://github.com/fadrny/PassOwl.git)
-    cd PassOwl
-    ```
-    
-2.  **Set up environment variables:**
-    * `backend/.env`: Copy `.env.example` and fill in `DATABASE_URL`, `SECRET_KEY`, `ALLOWED_ORIGINS`.
-    * `frontend/.env`: Copy `.env.example` and fill in `PUBLIC_API_URL`, `SECRET_CLOUDINARY_*` (for avatar uploads).
-  
-3.  **Database Setup:**
-    Create a PostgreSQL database and execute the setup script `db/db.sql`.
-    
-5.  **Start the Backend:**
-    ```bash
-    cd backend
-    python3 -m venv venv
-    venv\Scripts\activate
-    pip install -r requirements.txt
-    python run.py
-    ```
-    
-6.  **Start the Frontend:**
-    ```bash
-    cd frontend
-    npm install
-    npm run dev
-    ```
+**Frontend**, on http://localhost:5173:
 
----
+```bash
+cd frontend
+npm ci
+cp .env.example .env
+npm run dev
+```
 
-## Usage
+More in [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md).
 
-Navigate to the frontend application (something like `http://localhost:5173`). Register and log in using your **master password**. This password is crucial for decrypting your data and private keys. All sensitive data is encrypted client-side.
+## Deployment
 
-You can find the API documentation at `http://localhost:8000/docs`.
+| Where | Variable | Notes |
+|---|---|---|
+| Backend | `DATABASE_URL` | PostgreSQL connection string |
+| Backend | `SECRET_KEY` | At least 32 random bytes. The API refuses to start with an example value |
+| Backend | `ALLOWED_ORIGINS` | Address of the frontend, for example `https://passowl.example` |
+| Backend | `CLOUDINARY_CLOUD_NAME` | Only for avatars |
+| Frontend | `PUBLIC_API_URL` | Address of the API, needed at build time too |
+| Frontend | `SECRET_CLOUDINARY_*` | Only for avatars |
 
----
+Run `alembic upgrade head` before starting a new version of the backend. Deploy the backend and
+the frontend together when the API changes.
 
-## Security Notes
-
-* **Master Password:** Never sent to the server. It's used to derive your encryption key and decrypt your private key.
-* **In-Memory Keys:** Encryption keys are stored in memory for a limited time only, requiring re-authentication afterward.
-* **Client-Side Encryption:** Your data is encrypted in your browser before being sent to the server.
-
----
+> Encryption v2 is not compatible with databases from before December 2026. Create an empty
+> schema, then run `alembic upgrade head`.
