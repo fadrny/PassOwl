@@ -20,6 +20,7 @@
 	let error = $state('');
 
 	const shares = $derived(vault.sharesOf(credential.id));
+	const current = $derived(vault.credentials.find((item) => item.id === credential.id));
 
 	async function run(action: () => Promise<void>, fallback: string) {
 		if (busy) return;
@@ -46,12 +47,16 @@
 
 	const share = () =>
 		run(async () => {
-			const current = vault.credentials.find((item) => item.id === credential.id);
 			if (!found || !current) return;
 			await vault.share(current, found.user);
 			found = null;
 			username = '';
 		}, 'Nepodařilo se sdílet heslo');
+
+	const shareExtras = (value: boolean) =>
+		run(async () => {
+			if (current) await vault.updateCredential(current, { shareExtras: value });
+		}, 'Nepodařilo se změnit, co sdílíte');
 
 	async function remove(id: number, name: string) {
 		const agreed = await askConfirm({
@@ -122,6 +127,27 @@
 		{#if error}
 			<ErrorMessage message={error} />
 		{/if}
+
+		<label class="flex items-start gap-3">
+			<input
+				type="checkbox"
+				class="check mt-0.5"
+				disabled={busy}
+				checked={current?.shareExtras}
+				onchange={async (event) => {
+					const input = event.currentTarget;
+					await shareExtras(input.checked);
+					// Po chybě musí zaškrtnutí odpovídat tomu, co se opravdu sdílí
+					input.checked = current?.shareExtras ?? false;
+				}}
+			/>
+			<span>
+				Sdílet i poznámku, vlastní pole a ověřovací kódy
+				<span class="text-muted block text-sm">
+					Platí pro všechny, se kterými toto heslo sdílíte. Dřívější hesla nevidí nikdy.
+				</span>
+			</span>
+		</label>
 
 		<section class="border-line border-t pt-4">
 			<h3 class="font-semibold">Sdíleno s uživateli ({shares.length})</h3>

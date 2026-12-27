@@ -1,4 +1,5 @@
 """Notes and categories: one encrypted blob with a version."""
+from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID
 
@@ -20,15 +21,44 @@ def get_own(db: Session, model, item_id: UUID, user: User):
     return item
 
 
-def item_router(prefix: str, name: str, model, create_schema, update_schema) -> APIRouter:
+def get_for_edit(db: Session, model, item_id: UUID, user: User, version: int):
+    """Load an item for an edit made from this version. An item in the trash has to be restored first."""
+    item = get_own(db, model, item_id, user)
+    if item.version != version or getattr(item, "deleted_at", None):
+        raise HTTPException(status.HTTP_409_CONFLICT, STALE)
+    return item
+
+
+def add_trash(router: APIRouter, name: str, model, schema) -> None:
+    """Endpoints that move an item to the trash and back. Repeating either is harmless."""
+    def move(db: Session, item_id: UUID, user: User, trashed: bool):
+        item = get_own(db, model, item_id, user)
+        if bool(item.deleted_at) != trashed:
+            item.deleted_at = datetime.now(timezone.utc) if trashed else None
+            # Edits prepared before the move must not go through
+            item.version += 1
+            audit.record(db, user.id, f"{name.upper()}_{'TRASHED' if trashed else 'RESTORED'}", name, item.id)
+            db.commit()
+        return item
+
+    @router.post("/{item_id}/trash", response_model=schema, name=f"trash_{name}")
+    def trash(item_id: UUID, user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)):
+        return move(db, item_id, user, True)
+
+    @router.post("/{item_id}/restore", response_model=schema, name=f"restore_{name}")
+    def restore(item_id: UUID, user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)):
+        return move(db, item_id, user, False)
+
+
+def item_router(prefix: str, name: str, model, schema, create_schema, update_schema) -> APIRouter:
     router = APIRouter(prefix=prefix, tags=[prefix.strip("/")])
     action = name.upper()
 
-    @router.get("", response_model=list[schemas.Item], name=f"list_{prefix.strip('/')}")
+    @router.get("", response_model=list[schema], name=f"list_{prefix.strip('/')}")
     def list_items(user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)):
         return db.scalars(select(model).where(model.user_id == user.id).order_by(model.created_at, model.id)).all()
 
-    @router.post("", response_model=schemas.Item, status_code=status.HTTP_201_CREATED, name=f"create_{name}")
+    @router.post("", response_model=schema, status_code=status.HTTP_201_CREATED, name=f"create_{name}")
     def create_item(
         data: Annotated[create_schema, Body()],
         user: User = Depends(auth.get_current_user),
@@ -44,16 +74,14 @@ def item_router(prefix: str, name: str, model, create_schema, update_schema) -> 
         db.commit()
         return item
 
-    @router.put("/{item_id}", response_model=schemas.Item, name=f"update_{name}")
+    @router.put("/{item_id}", response_model=schema, name=f"update_{name}")
     def update_item(
         item_id: UUID,
         data: Annotated[update_schema, Body()],
         user: User = Depends(auth.get_current_user),
         db: Session = Depends(get_db),
     ):
-        item = get_own(db, model, item_id, user)
-        if item.version != data.version:
-            raise HTTPException(status.HTTP_409_CONFLICT, STALE)
+        item = get_for_edit(db, model, item_id, user, data.version)
         item.data = data.data
         item.version += 1
         db.flush()
@@ -73,5 +101,8 @@ def item_router(prefix: str, name: str, model, create_schema, update_schema) -> 
     return router
 
 
-notes = item_router("/notes", "note", SecureNote, schemas.NoteCreate, schemas.NoteUpdate)
-categories = item_router("/categories", "category", PasswordCategory, schemas.CategoryCreate, schemas.CategoryUpdate)
+notes = item_router("/notes", "note", SecureNote, schemas.Note, schemas.NoteCreate, schemas.NoteUpdate)
+add_trash(notes, "note", SecureNote, schemas.Note)
+categories = item_router(
+    "/categories", "category", PasswordCategory, schemas.Item, schemas.CategoryCreate, schemas.CategoryUpdate
+)

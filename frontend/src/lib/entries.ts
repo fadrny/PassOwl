@@ -5,7 +5,9 @@ interface Base {
 	key: string;
 	title: string;
 	username: string;
-	url: string;
+	urls: string[];
+	hasTotp: boolean;
+	favorite: boolean;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -14,7 +16,7 @@ export type OwnEntry = Base & { kind: 'own'; item: Credential; category?: Catego
 export type SharedEntry = Base & { kind: 'shared'; item: ReceivedShare };
 export type Entry = OwnEntry | SharedEntry;
 
-export type Filter = 'all' | 'shared' | `category:${string}`;
+export type Filter = 'all' | 'favorite' | 'shared' | `category:${string}`;
 export type Sort = 'title' | 'updated' | 'created';
 
 export const entryKey = (kind: Entry['kind'], id: string | number) => `${kind}:${id}`;
@@ -22,23 +24,31 @@ export const entryKey = (kind: Entry['kind'], id: string | number) => `${kind}:$
 export function toEntries(
 	credentials: Credential[],
 	received: ReceivedShare[],
-	categories: Category[]
+	categories: Category[],
+	isFavorite: (credentialId: string) => boolean
 ): Entry[] {
 	const byId = new Map(categories.map((category) => [category.id, category]));
 	return [
 		...credentials.map((item): OwnEntry => {
-			const { title, username, url, createdAt, updatedAt } = item;
-			const base = { title, username, url, createdAt, updatedAt };
+			const { title, username, urls, hasTotp, createdAt, updatedAt } = item;
+			const favorite = isFavorite(item.id);
+			const base = { title, username, urls, hasTotp, favorite, createdAt, updatedAt };
 			const category = byId.get(item.categoryIds[0]);
 			return { ...base, key: entryKey('own', item.id), kind: 'own', item, category };
 		}),
 		...received.map((item): SharedEntry => {
-			const { title, username, url, updatedAt } = item;
-			const base = { title, username, url, createdAt: item.raw.created_at, updatedAt };
+			const { title, username, urls, hasTotp, updatedAt, raw } = item;
+			const favorite = isFavorite(raw.credential_id);
+			const createdAt = raw.created_at;
+			const base = { title, username, urls, hasTotp, favorite, createdAt, updatedAt };
 			return { ...base, key: entryKey('shared', item.id), kind: 'shared', item };
 		})
 	];
 }
+
+/** Sdílená kopie má stejné ID hesla jako originál, takže přežije i nové nasdílení. */
+export const credentialId = (entry: Entry): string =>
+	entry.kind === 'own' ? entry.item.id : entry.item.raw.credential_id;
 
 const collator = new Intl.Collator('cs', { numeric: true, sensitivity: 'base' });
 
@@ -51,6 +61,7 @@ export const normalize = (text: string) =>
 
 function matches(entry: Entry, filter: Filter): boolean {
 	if (filter === 'all') return true;
+	if (filter === 'favorite') return entry.favorite;
 	if (filter === 'shared') return entry.kind === 'shared';
 	return entry.kind === 'own' && entry.item.categoryIds.includes(filter.slice('category:'.length));
 }
@@ -73,7 +84,7 @@ export function selectEntries(
 		.filter((entry) => {
 			if (!matches(entry, filter)) return false;
 			const sender = entry.kind === 'shared' ? entry.item.sender : '';
-			const text = normalize(`${entry.title} ${entry.username} ${entry.url} ${sender}`);
+			const text = normalize(`${entry.title} ${entry.username} ${entry.urls.join(' ')} ${sender}`);
 			return words.every((word) => text.includes(word));
 		})
 		.sort(compare);

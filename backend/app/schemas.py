@@ -38,6 +38,8 @@ AuthKey = _base64(32, 32)
 Salt = _base64(16, 16)
 PublicKey = _base64(64, 1024)
 SmallEnvelope = _envelope(16_000)
+MetaEnvelope = _envelope(64_000)
+SecretEnvelope = _envelope(400_000)
 NoteEnvelope = _envelope(1_500_000)
 ContactsEnvelope = _envelope(500_000)
 Version = Annotated[int, Field(ge=1)]
@@ -145,6 +147,10 @@ class Item(FromRow):
     updated_at: datetime
 
 
+class Note(Item):
+    deleted_at: datetime | None
+
+
 class NoteCreate(BaseModel):
     id: UUID
     data: NoteEnvelope
@@ -168,7 +174,7 @@ class CategoryUpdate(BaseModel):
 class ShareData(BaseModel):
     recipient_user_id: int
     encrypted_key: _base64(384, 384)
-    data: SmallEnvelope
+    data: SecretEnvelope
     signature: _base64(64, 64)
 
 
@@ -180,8 +186,8 @@ class ShareCreate(ShareData):
 
 class CredentialCreate(BaseModel):
     id: UUID
-    meta: SmallEnvelope
-    secret: SmallEnvelope
+    meta: MetaEnvelope
+    secret: SecretEnvelope
     category_ids: CategoryIds = []
 
 
@@ -192,8 +198,8 @@ class CredentialImport(BaseModel):
 class CredentialUpdate(BaseModel):
     """Replaces the whole credential, including every shared copy."""
     version: Version
-    meta: SmallEnvelope
-    secret: SmallEnvelope
+    meta: MetaEnvelope
+    secret: SecretEnvelope
     category_ids: CategoryIds
     shares: Annotated[list[ShareData], Field(max_length=100)]
 
@@ -206,6 +212,7 @@ class Credential(FromRow):
     category_ids: list[UUID]
     created_at: datetime
     updated_at: datetime
+    deleted_at: datetime | None
 
 
 class SentShare(BaseModel):

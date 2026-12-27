@@ -103,9 +103,11 @@ class Credential(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     user_id: Mapped[int] = _user_id()
-    meta: Mapped[str]  # title, username, url
-    secret: Mapped[str]  # password, separate so that listing never decrypts it
+    meta: Mapped[str]  # what the list shows: title, username, addresses
+    # password, notes, fields, code key and old passwords. Separate, so that listing never decrypts it
+    secret: Mapped[str]
     version: Mapped[int] = mapped_column(server_default="1")
+    deleted_at: Mapped[datetime | None]  # in the trash since then
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _created()
 
@@ -124,6 +126,7 @@ class SecureNote(Base):
     user_id: Mapped[int] = _user_id()
     data: Mapped[str]  # title, content
     version: Mapped[int] = mapped_column(server_default="1")
+    deleted_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _created()
 

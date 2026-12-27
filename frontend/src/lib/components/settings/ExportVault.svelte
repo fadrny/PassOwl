@@ -65,7 +65,7 @@
 
 <SettingsForm
 	title="Export hesel do CSV"
-	description="Nešifrovaný soubor pro přechod k jinému správci hesel. Poznámky neobsahuje."
+	description="Nešifrovaný soubor pro přechod k jinému správci hesel. Samostatné poznámky a dřívější hesla neobsahuje."
 	submitText="Stáhnout CSV"
 	onSubmit={exportCsv}
 />

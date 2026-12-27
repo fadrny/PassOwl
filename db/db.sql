@@ -178,5 +178,13 @@ $$;
 
 INSERT INTO alembic_version (version_num) VALUES ('0001') RETURNING alembic_version.version_num;
 
+-- Running upgrade 0001 -> 0002
+
+ALTER TABLE credentials ADD COLUMN deleted_at TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE secure_notes ADD COLUMN deleted_at TIMESTAMP WITH TIME ZONE;
+
+UPDATE alembic_version SET version_num='0002' WHERE alembic_version.version_num = '0001';
+
 COMMIT;
 

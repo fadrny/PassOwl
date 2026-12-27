@@ -20,6 +20,8 @@ interface Profile {
 	people: Book;
 	/** Kdy si uživatel naposledy stáhl zálohu, pro připomínku na přehledu. */
 	backupAt?: string;
+	/** ID oblíbených hesel, vlastních i sdílených. Zvlášť, aby hvězdička neměnila záznam. */
+	favorites?: string[];
 }
 
 /** Původní podoba byl samotný seznam lidí. Klíč „v“ jméno být nemůže, ta mají aspoň 3 znaky. */
@@ -35,6 +37,7 @@ export type PublicUser = PublicKeys & { id: number; username: string };
 class Contacts {
 	#profile = $state.raw<Profile>({ v: 2, people: {} });
 	#version = 0;
+	#favorites = $derived(new Set(this.#profile.favorites));
 
 	constructor() {
 		session.onLock(() => {
@@ -49,6 +52,10 @@ class Contacts {
 
 	get backupAt(): string | undefined {
 		return this.#profile.backupAt;
+	}
+
+	isFavorite(credentialId: string): boolean {
+		return this.#favorites.has(credentialId);
 	}
 
 	async load() {
@@ -94,6 +101,13 @@ class Contacts {
 	async rememberBackup() {
 		await this.#change((profile) => {
 			profile.backupAt = new Date().toISOString();
+		});
+	}
+
+	async setFavorite(credentialIds: string[], favorite: boolean) {
+		await this.#change((profile) => {
+			const others = (profile.favorites ?? []).filter((id) => !credentialIds.includes(id));
+			profile.favorites = favorite ? [...others, ...credentialIds] : others;
 		});
 	}
 

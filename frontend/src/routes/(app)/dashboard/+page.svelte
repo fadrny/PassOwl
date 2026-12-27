@@ -12,9 +12,20 @@
 
 	const BACKUP_DAYS = 90;
 
-	const entries = $derived(toEntries(vault.credentials, vault.received, vault.categories));
-	const recent = $derived(
-		selectEntries(entries, { search: '', filter: 'all', sort: 'updated' }).slice(0, 6)
+	const entries = $derived(
+		toEntries(vault.credentials, vault.received, vault.categories, (id) => contacts.isFavorite(id))
+	);
+	const lists = $derived(
+		[
+			{
+				title: 'Oblíbené',
+				items: selectEntries(entries, { search: '', filter: 'favorite', sort: 'title' }).slice(0, 8)
+			},
+			{
+				title: 'Naposledy upravené',
+				items: selectEntries(entries, { search: '', filter: 'all', sort: 'updated' }).slice(0, 5)
+			}
+		].filter(({ items }) => items.length > 0)
 	);
 	const isEmpty = $derived(vault.credentials.length + vault.notes.length === 0);
 
@@ -96,31 +107,34 @@
 </ul>
 
 <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start">
-	{#if recent.length > 0}
-		<section class="card overflow-hidden" aria-labelledby="recent-heading">
-			<h2 id="recent-heading" class="px-5 pt-4 pb-2 text-lg font-bold">Naposledy upravené</h2>
-			<ul class="divide-line divide-y">
-				{#each recent as entry (entry.key)}
-					<li>
-						<button
-							type="button"
-							class="hover:bg-sunken flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left"
-							onclick={() => openEntry(entry)}
-						>
-							<Tile title={entry.title} />
-							<span class="min-w-0 flex-1">
-								<span class="block truncate font-semibold">{entry.title}</span>
-								<span class="text-muted block truncate text-sm">
-									{entry.kind === 'shared' ? `od ${entry.item.sender}` : entry.username}
-								</span>
-							</span>
-							<Icon name="chevron" class="text-muted size-4" />
-						</button>
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
+	{#if lists.length > 0}
+		<div class="min-w-0 space-y-5">
+			{#each lists as { title, items } (title)}
+				<section class="card overflow-hidden" aria-label={title}>
+					<h2 class="px-5 pt-4 pb-2 text-lg font-bold">{title}</h2>
+					<ul class="divide-line divide-y">
+						{#each items as entry (entry.key)}
+							<li>
+								<button
+									type="button"
+									class="hover:bg-sunken flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left"
+									onclick={() => openEntry(entry)}
+								>
+									<Tile title={entry.title} />
+									<span class="min-w-0 flex-1">
+										<span class="block truncate font-semibold">{entry.title}</span>
+										<span class="text-muted block truncate text-sm">
+											{entry.kind === 'shared' ? `od ${entry.item.sender}` : entry.username}
+										</span>
+									</span>
+									<Icon name="chevron" class="text-muted size-4" />
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/each}
+		</div>{/if}
 
 	{#if !isEmpty}
 		<section class="card overflow-hidden" aria-labelledby="tasks-heading">

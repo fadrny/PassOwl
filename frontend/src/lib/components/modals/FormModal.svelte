@@ -18,11 +18,22 @@
 		onSubmit: () => Promise<void>;
 		/** Zeptá se a smaže. Vrací false, když si to uživatel rozmyslel. */
 		onDelete?: () => Promise<boolean>;
+		deleteLabel?: string;
 		size?: 'md' | 'lg';
 		children: Snippet;
 	}
 
-	let { title, submitText, value, onClose, onSubmit, onDelete, size, children }: Props = $props();
+	let {
+		title,
+		submitText,
+		value,
+		onClose,
+		onSubmit,
+		onDelete,
+		deleteLabel = 'Smazat',
+		size,
+		children
+	}: Props = $props();
 
 	const formId = $props.id();
 	// Zachytí stav při otevření, proto schválně mimo reaktivitu
@@ -93,7 +104,7 @@
 		<div class="flex justify-end gap-3">
 			{#if onDelete}
 				<span class="text-danger-ink mr-auto">
-					<IconButton icon="trash" label="Smazat" tone="" disabled={busy} onclick={remove} />
+					<IconButton icon="trash" label={deleteLabel} tone="" disabled={busy} onclick={remove} />
 				</span>
 			{/if}
 			<Button variant="secondary" onclick={close} disabled={busy}>Zrušit</Button>

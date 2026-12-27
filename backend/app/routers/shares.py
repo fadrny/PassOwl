@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from .. import audit, auth, limits, schemas
 from ..database import Credential, SharedCredential, User, get_db
-from .items import STALE, get_own
+from .items import get_for_edit
 
 router = APIRouter(prefix="/shares", tags=["shares"])
 
@@ -20,12 +20,16 @@ def _sent(share: SharedCredential) -> schemas.SentShare:
 
 @router.get("", response_model=schemas.Shares)
 def list_shares(user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)):
-    def load(column, other):
-        query = select(SharedCredential).where(column == user.id).options(joinedload(other))
+    def load(column, other, *conditions):
+        query = select(SharedCredential).where(column == user.id, *conditions).options(joinedload(other))
         return db.scalars(query.order_by(SharedCredential.id)).all()
 
     sent = load(SharedCredential.owner_user_id, SharedCredential.recipient)
-    received = load(SharedCredential.recipient_user_id, SharedCredential.owner)
+    # A credential in its owner's trash disappears for recipients too, and returns when restored
+    received = load(
+        SharedCredential.recipient_user_id, SharedCredential.owner,
+        SharedCredential.credential.has(Credential.deleted_at.is_(None)),
+    )
     return schemas.Shares(
         sent=[_sent(share) for share in sent],
         received=[
@@ -49,9 +53,7 @@ def create_share(
     data: schemas.ShareCreate, user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)
 ):
     # Locks the credential, so it cannot change between encrypting the copy and saving it
-    credential = get_own(db, Credential, data.credential_id, user)
-    if credential.version != data.credential_version:
-        raise HTTPException(status.HTTP_409_CONFLICT, STALE)
+    credential = get_for_edit(db, Credential, data.credential_id, user, data.credential_version)
     if data.recipient_user_id == user.id or db.get(User, data.recipient_user_id) is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown recipient")
     if any(share.recipient_user_id == data.recipient_user_id for share in credential.shares):
@@ -64,6 +66,7 @@ def create_share(
     )
     db.add(share)
     db.flush()
+    limits.check_credentials_size(db, user)
     audit.record(db, user.id, "CREDENTIAL_SHARED", "share", share.id)
     db.commit()
     return _sent(share)

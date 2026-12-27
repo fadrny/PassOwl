@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from .. import audit, auth, limits, schemas
 from ..database import Credential, PasswordCategory, User, get_db
-from .items import STALE, get_own
+from .items import STALE, add_trash, get_for_edit, get_own
 
 router = APIRouter(prefix="/credentials", tags=["credentials"])
 
@@ -43,6 +43,7 @@ def create_credential(
     limits.check_new_items(db, user, Credential)
     credential = _new(db, data, user)
     db.flush()
+    limits.check_credentials_size(db, user)
     audit.record(db, user.id, "CREDENTIAL_CREATED", "credential", credential.id)
     db.commit()
     return credential
@@ -56,6 +57,7 @@ def import_credentials(
     limits.check_new_items(db, user, Credential, len(data.items))
     created = [_new(db, item, user) for item in data.items]
     db.flush()
+    limits.check_credentials_size(db, user)
     audit.record(db, user.id, "CREDENTIALS_IMPORTED", "credential")
     db.commit()
     return created
@@ -73,10 +75,10 @@ def update_credential(
     When someone was added or removed in the meantime the update is refused, so a recipient
     can never silently keep an old password.
     """
-    credential = get_own(db, Credential, credential_id, user)
+    credential = get_for_edit(db, Credential, credential_id, user, data.version)
     copies = {copy.recipient_user_id: copy for copy in data.shares}
     current = {share.recipient_user_id: share for share in credential.shares}
-    if credential.version != data.version or len(copies) != len(data.shares) or copies.keys() != current.keys():
+    if len(copies) != len(data.shares) or copies.keys() != current.keys():
         raise HTTPException(status.HTTP_409_CONFLICT, STALE)
 
     credential.meta, credential.secret = data.meta, data.secret
@@ -85,6 +87,8 @@ def update_credential(
     for recipient_id, share in current.items():
         copy = copies[recipient_id]
         share.encrypted_key, share.data, share.signature = copy.encrypted_key, copy.data, copy.signature
+    db.flush()
+    limits.check_credentials_size(db, user)
     audit.record(db, user.id, "CREDENTIAL_UPDATED", "credential", credential.id)
     db.commit()
     return credential
@@ -98,3 +102,6 @@ def delete_credential(
     audit.record(db, user.id, "CREDENTIAL_DELETED", "credential", credential_id)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+add_trash(router, "credential", Credential, schemas.Credential)

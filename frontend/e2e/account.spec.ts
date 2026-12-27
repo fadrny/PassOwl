@@ -82,7 +82,7 @@ test('master password, backup, import and account deletion', async ({ browser })
 				.click()
 				.then(() => agree(page, 'Stáhnout CSV'))
 		]);
-		expect(await readFile(await csv.path(), 'utf8')).toContain('Git,,,git-heslo,');
+		expect(await readFile(await csv.path(), 'utf8')).toContain('Git,,,git-heslo,,,');
 	});
 
 	await test.step('import skips what is already there', async () => {

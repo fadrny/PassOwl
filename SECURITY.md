@@ -18,8 +18,11 @@ master password + random salt
   refuses fewer than 600 000 rounds, whatever the server asks for.
 - **Every record** is encrypted with AES-256-GCM and a new random IV. The record type and
   identifier are authenticated, so records cannot be swapped with one another.
+- **Notes, custom fields, login codes and old passwords** are encrypted together with the password
+  they belong to. Login codes are calculated in the browser, QR pictures never leave it.
 - **Shares** use a new AES key, encrypted with the recipient's RSA-OAEP key (3072 bits) and signed
   with the sender's ECDSA P-256 key. The server can neither read nor forge them.
+  Notes, custom fields and login codes are shared only when you ask for it, old passwords never.
 - **Contact keys** are remembered, encrypted, the first time they are seen. When a key changes,
   sharing with that contact stops until you compare the new code.
 - **Changing the master password** wraps the same vault key again and ends all other sessions.
@@ -30,7 +33,7 @@ master password + random salt
 ## What the server can see
 
 Usernames, avatars, who shares with whom, the number and approximate size of records, which
-passwords are in the same category, times of changes, IP addresses in the hosting provider's logs,
+passwords are in the same category, what is in the trash, times of changes, IP addresses in the hosting provider's logs,
 and an audit log of actions without their content (kept for 90 days). Avatars are public images on Cloudinary.
 
 ## What this does not protect against
@@ -44,6 +47,8 @@ and an audit log of actions without their content (kept for 90 days). Avatars ar
   server to have given you the right key.
 - **A recipient you no longer trust.** Ending a share stops future changes only. Change the
   password itself as well.
+- **Someone who opens your vault gets the login codes too.** A login code kept next to its password is
+  convenient, but it is no longer a separate factor. Keep the codes of your e-mail and bank elsewhere.
 - **A weak master password after a database leak.** The slow key derivation helps, a long
   passphrase helps much more.
 - **An infected computer** or a malicious browser extension.

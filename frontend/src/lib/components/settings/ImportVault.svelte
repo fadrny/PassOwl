@@ -52,7 +52,7 @@
 
 <SettingsForm
 	title="Import"
-	description="Záloha PassOwl, Bitwarden (JSON nebo CSV), nebo CSV z Chromu, Edge a Firefoxu. Soubor se čte jen v tomto prohlížeči."
+	description="Záloha PassOwl, Bitwarden (JSON nebo CSV), nebo CSV z prohlížeče, 1Password, LastPass a KeePassXC. Soubor se čte jen v tomto prohlížeči."
 	submitText={preview ? 'Importovat' : 'Pokračovat'}
 	disabled={preview !== null && total === 0}
 	onSubmit={next}

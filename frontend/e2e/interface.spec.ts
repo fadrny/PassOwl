@@ -81,14 +81,33 @@ for (const [device, size] of Object.entries({ computer: DESKTOP, phone: PHONE })
 		await audit(page, 'detail');
 		await page.getByRole('button', { name: 'Upravit' }).click();
 		await page.getByRole('button', { name: 'Vygenerovat' }).click();
+		await page.getByRole('button', { name: 'Vlastní pole' }).click();
+		await page.getByLabel('Název pole').fill('PIN');
+		await page.getByLabel('Hodnota').fill('4711');
+		await page.getByLabel('Poznámka').fill('Záložní kódy jsou v trezoru doma.');
+		await page.getByRole('button', { name: 'Ověřovací kódy' }).click();
+		await page.getByLabel('Klíč pro ověřovací kódy').fill('JBSWY3DPEHPK3PXP');
+		await expect(page.getByTestId('totp-code')).toHaveText(/\d/);
 		await audit(page, 'password-form');
-		await page.getByRole('button', { name: 'Zrušit' }).click();
-		await page.getByRole('button', { name: 'Zahodit změny' }).click();
+		await page.getByRole('button', { name: 'Uložit změny' }).click();
+		await expect(page.getByRole('button', { name: 'Uložit změny' })).toBeHidden();
+		await page.getByText('Dřívější hesla (1)').click();
+		await page.getByRole('button', { name: 'Přidat do oblíbených' }).click();
+		await expect(page.getByRole('button', { name: 'Odebrat z oblíbených' })).toBeVisible();
+		await audit(page, 'detail-full');
 		await page.getByRole('button', { name: 'Sdílet' }).click();
 		await audit(page, 'share');
 		await page.keyboard.press('Escape');
 		await page.goBack();
 		await expect(page.getByRole('button', { name: 'Upravit' })).toBeHidden();
+
+		await row(page, 'Netflix').getByRole('button').first().click();
+		await page.getByRole('button', { name: 'Přesunout do koše' }).click();
+		await expect(page.getByText('„Netflix“ je v koši.')).toBeVisible();
+		await audit(page, 'undo', ['light']);
+		await page.getByRole('link', { name: 'Smazaná hesla v koši (1)' }).click();
+		await expect(page.getByRole('list', { name: 'Koš' })).toContainText('Netflix');
+		await audit(page, 'trash');
 
 		await nav(page, 'Poznámky');
 		await audit(page, 'notes');

@@ -22,6 +22,11 @@ const SECRETS = {
 	url: 'https://tajna-banka.example/',
 	password: 'Pr1sne-tajne!',
 	changed: 'Zmenene-tajne!',
+	secondUrl: 'https://druha-tajna.example/',
+	recordNote: 'Tajna-poznamka-u-hesla',
+	fieldLabel: 'Tajny-nazev-pole',
+	fieldValue: 'Tajna-hodnota-pole',
+	totp: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
 	note: 'Tajny-obsah-poznamky',
 	category: 'Tajna-kategorie'
 };
@@ -81,7 +86,17 @@ test('two users share a password from first login to revocation', async ({ brows
 		await form.getByLabel('Název *').fill(SECRETS.title);
 		await form.getByLabel('Uživatelské jméno').fill(SECRETS.username);
 		await form.getByLabel('Heslo *').fill(SECRETS.password);
-		await form.getByLabel('Web').fill('tajna-banka.example');
+		await form.getByLabel('Web', { exact: true }).fill('tajna-banka.example');
+		await form.getByRole('button', { name: 'Další web' }).click();
+		await form.getByLabel('Další web 1', { exact: true }).fill(SECRETS.secondUrl);
+		await form.getByLabel('Poznámka').fill(SECRETS.recordNote);
+		await form.getByRole('button', { name: 'Vlastní pole' }).click();
+		await form.getByLabel('Název pole').fill(SECRETS.fieldLabel);
+		await form.getByLabel('Hodnota').fill(SECRETS.fieldValue);
+		await form.getByLabel('Skrývat jako heslo').check();
+		await form.getByRole('button', { name: 'Ověřovací kódy' }).click();
+		await form.getByLabel('Klíč pro ověřovací kódy').fill(SECRETS.totp);
+		await expect(form.getByTestId('totp-code')).toHaveText(/^\s*\d{3}\s+\d{3}\s*$/);
 		await form.getByRole('button', { name: SECRETS.category }).click();
 		await form.getByRole('button', { name: 'Přidat heslo' }).click();
 		await expect(form).toBeHidden();
@@ -126,10 +141,14 @@ test('two users share a password from first login to revocation', async ({ brows
 
 		await pageB.goto('/dashboard/passwords');
 		await unlock(pageB);
-		await expect(await reveal(pageB, SECRETS.title)).toContainText(SECRETS.password);
+		const received = await reveal(pageB, SECRETS.title);
+		await expect(received).toContainText(SECRETS.password);
+		await expect(received).not.toContainText(SECRETS.recordNote);
+		await expect(received).not.toContainText(SECRETS.fieldLabel);
+		await expect(received.getByTestId('totp-code')).toBeHidden();
 
 		await (await openEntry(pageA, SECRETS.title)).getByRole('button', { name: 'Upravit' }).click();
-		await dialog.getByLabel('Nové heslo').fill(SECRETS.changed);
+		await dialog.getByLabel('Heslo *').fill(SECRETS.changed);
 		await dialog.getByRole('button', { name: 'Uložit změny' }).click();
 		await expect(dialog).toBeHidden();
 

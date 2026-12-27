@@ -11,6 +11,9 @@
 <a href="/dashboard/settings/account" class={item} onclick={onChoose}>
 	<Icon name="image" class="text-muted size-5" /> Účet a obrázek
 </a>
+<a href="/dashboard/trash" class={item} onclick={onChoose}>
+	<Icon name="trash" class="text-muted size-5" /> Koš
+</a>
 {#if session.isAdmin}
 	<a href="/dashboard/admin/logs" class={item} onclick={onChoose}>
 		<Icon name="note" class="text-muted size-5" /> Záznam událostí

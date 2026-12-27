@@ -10,9 +10,12 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import FilterChips from '#lib/components/ui/FilterChips.svelte';
+	import Icon from '#lib/components/ui/Icon.svelte';
 	import SearchField from '#lib/components/ui/SearchField.svelte';
 	import { getSafeColor } from '#lib/config/category-colors.ts';
+	import { contacts } from '#lib/contacts.svelte.ts';
 	import { type Entry, type Filter, type Sort, selectEntries, toEntries } from '#lib/entries.ts';
+	import type { CredentialSecret } from '#lib/record.ts';
 	import { type Credential, vault } from '#lib/vault.svelte.ts';
 
 	const headingId = $props.id();
@@ -21,14 +24,20 @@
 	let search = $state('');
 	let chosenFilter = $state<Filter>('all');
 	let sort = $state<Sort>('title');
-	let editing: Credential | 'new' | null = $state.raw(null);
+	let editing: { credential: Credential; secret: CredentialSecret } | 'new' | null =
+		$state.raw(null);
 	let sharing: Credential | null = $state.raw(null);
 	let list: HTMLElement | undefined = $state();
 	let openedHere = false;
 
-	const entries = $derived(toEntries(vault.credentials, vault.received, vault.categories));
+	const entries = $derived(
+		toEntries(vault.credentials, vault.received, vault.categories, (id) => contacts.isFavorite(id))
+	);
 	const filters = $derived([
 		{ value: 'all' as Filter, label: 'Vše' },
+		...(entries.some((entry) => entry.favorite)
+			? [{ value: 'favorite' as Filter, label: 'Oblíbené' }]
+			: []),
 		...(vault.received.length ? [{ value: 'shared' as Filter, label: 'Sdílené se mnou' }] : []),
 		...vault.categories.map(({ id, name, color }) => ({
 			value: `category:${id}` as Filter,
@@ -100,7 +109,7 @@
 			{headingId}
 			{phone}
 			onClose={close}
-			onEdit={(item) => (editing = item)}
+			onEdit={(credential, secret) => (editing = { credential, secret })}
 			onShare={(item) => (sharing = item)}
 		/>
 	{/key}
@@ -202,9 +211,17 @@
 	</div>
 {/if}
 
+{#if vault.trashedCredentials.length > 0}
+	<p class="mt-4 text-sm">
+		<a href="/dashboard/trash" class="link inline-flex min-h-11 items-center gap-2">
+			<Icon name="trash" class="size-4" /> Smazaná hesla v koši ({vault.trashedCredentials.length})
+		</a>
+	</p>
+{/if}
+
 {#if editing}
 	<CredentialModal
-		credential={editing === 'new' ? undefined : editing}
+		edited={editing === 'new' ? undefined : editing}
 		onClose={() => (editing = null)}
 	/>
 {/if}

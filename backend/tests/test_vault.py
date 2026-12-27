@@ -1,12 +1,15 @@
 """Vault items, sharing and who may touch what."""
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from conftest import envelope, share_copy
 
-from app import database, limits
+from app import database, limits, maintenance
 
 KINDS = ["credentials", "notes", "categories"]
+TRASHABLE = ["credentials", "notes"]
+MISSING = str(uuid.uuid4())
 
 
 def update_body(kind, item, **changes):
@@ -53,7 +56,9 @@ ENDPOINTS = [
     ("POST", "/auth/renew"), ("POST", "/auth/logout-everywhere"), ("GET", "/shares"), ("POST", "/shares"),
     ("DELETE", "/shares/1"), ("GET", "/admin/users"), ("GET", "/admin/audit-logs"),
     *[(method, f"/{kind}") for kind in KINDS for method in ("GET", "POST")],
-    *[(method, f"/{kind}/{uuid.uuid4()}") for kind in KINDS for method in ("PUT", "DELETE")],
+    *[(method, f"/{kind}/{MISSING}") for kind in KINDS for method in ("PUT", "DELETE")],
+    *[("POST", f"/{kind}/{MISSING}/{move}") for kind in TRASHABLE for move in ("trash", "restore")],
+    ("DELETE", "/trash"),
 ]
 
 
@@ -66,13 +71,11 @@ def test_login_is_required(client, method, path):
 def test_no_endpoint_is_missing_from_the_login_test(client):
     public = {("GET", "/"), ("GET", "/health"), ("GET", "/auth/kdf"), ("POST", "/auth/register"),
               ("POST", "/auth/login")}
-    shape = {(method, path.rsplit("/", 1)[0] if path.count("/") == 2 and "-" in path.rsplit("/", 1)[1]
-              and path.startswith(tuple(f"/{kind}/" for kind in KINDS)) else path) for method, path in ENDPOINTS}
     documented = set()
     for path, methods in client.get("/openapi.json").json()["paths"].items():
-        path = path.replace("/{item_id}", "").replace("/{credential_id}", "").replace("{share_id}", "1")
+        path = path.replace("{share_id}", "1").replace("{item_id}", MISSING).replace("{credential_id}", MISSING)
         documented |= {(method.upper(), path) for method in methods}
-    assert documented - shape - public == set()
+    assert documented - set(ENDPOINTS) - public == set()
 
 
 @pytest.mark.parametrize("value", ["plain text", "v1.aaaa.bbbb", "v2..", envelope() + "!", "", f"{envelope()}\n"])
@@ -194,3 +197,71 @@ def test_changes_are_audited(alice, bob, db):
     logs = db.query(database.AuditLog).filter_by(user_id=alice.id).order_by(database.AuditLog.id)
     assert [log.action for log in logs][-4:] == [
         "CREDENTIAL_CREATED", "CREDENTIAL_SHARED", "SHARE_REMOVED", "CREDENTIAL_DELETED"]
+
+
+@pytest.mark.parametrize("kind", TRASHABLE)
+def test_trash_and_restore(alice, bob, kind):
+    item = alice.create(kind)
+    path = f"/{kind}/{item['id']}"
+    assert item["deleted_at"] is None
+    assert [bob.post(f"{path}/{move}").status_code for move in ("trash", "restore")] == [404, 404]
+
+    trashed = alice.post(f"{path}/trash").json()
+    assert trashed["deleted_at"] and trashed["version"] == 2
+    assert alice.post(f"{path}/trash").json() == trashed
+    assert alice.get(f"/{kind}").json() == [trashed]
+    assert alice.put(path, json=update_body(kind, trashed)).status_code == 409
+
+    restored = alice.post(f"{path}/restore").json()
+    assert restored["deleted_at"] is None
+    assert alice.put(path, json=update_body(kind, item)).status_code == 409
+    assert alice.put(path, json=update_body(kind, restored)).status_code == 200
+
+
+def test_recipient_loses_a_trashed_credential_until_it_is_restored(alice, bob, carol):
+    credential = alice.create("credentials")
+    alice.share(credential, bob)
+    trashed = alice.post(f"/credentials/{credential['id']}/trash").json()
+    assert bob.get("/shares").json()["received"] == []
+    assert len(alice.get("/shares").json()["sent"]) == 1
+    assert alice.share(trashed, carol).status_code == 409
+    alice.post(f"/credentials/{credential['id']}/restore")
+    assert len(bob.get("/shares").json()["received"]) == 1
+
+
+def test_emptying_the_trash_touches_only_own_trashed_items(alice, bob):
+    for user in (alice, bob):
+        for kind in TRASHABLE:
+            user.create(kind)
+            user.post(f"/{kind}/{user.create(kind)['id']}/trash")
+    assert alice.delete("/trash").status_code == 204
+    for kind in TRASHABLE:
+        assert [item["deleted_at"] for item in alice.get(f"/{kind}").json()] == [None]
+        assert len(bob.get(f"/{kind}").json()) == 2
+
+
+def test_old_trash_is_deleted_by_the_daily_cleanup(alice, db):
+    kept, old = alice.create("credentials")["id"], alice.create("credentials")["id"]
+    for item_id, days in ((kept, 29), (old, 31)):
+        alice.post(f"/credentials/{item_id}/trash")
+        db.get(database.Credential, uuid.UUID(item_id)).deleted_at = datetime.now(timezone.utc) - timedelta(days=days)
+    db.commit()
+    alice.create("credentials")
+    maintenance.clean_up()
+    remaining = [item["id"] for item in alice.get("/credentials").json()]
+    assert len(remaining) == 2 and kept in remaining
+
+
+def test_size_limit_counts_shared_copies(alice, bob, monkeypatch):
+    monkeypatch.setattr(limits, "MAX_CREDENTIALS_BYTES", 1200)
+    credential = alice.create("credentials")
+    big = envelope("n", 1000)
+    path = f"/credentials/{credential['id']}"
+    assert alice.put(path, json=update_body("credentials", credential, secret=big)).status_code == 409
+    body = {"id": str(uuid.uuid4()), "meta": envelope(), "secret": big}
+    assert alice.post("/credentials", json=body).status_code == 409
+    assert alice.post("/credentials/import", json={"items": [body]}).status_code == 409
+    copy = share_copy(bob) | {"data": big, "credential_id": credential["id"], "credential_version": 1}
+    assert alice.post("/shares", json=copy).status_code == 409
+    assert alice.share(credential, bob).status_code == 201
+    assert alice.get("/credentials").json() == [credential]

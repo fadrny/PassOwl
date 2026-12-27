@@ -3,7 +3,9 @@
 	import CategoryBadge from '../ui/CategoryBadge.svelte';
 	import Icon from '../ui/Icon.svelte';
 	import Tile from '../ui/Tile.svelte';
+	import { parseTotp, totpCode } from '#lib/crypto/totp.ts';
 	import type { Entry } from '#lib/entries.ts';
+	import { AppError } from '#lib/utils/errors.ts';
 	import { vault } from '#lib/vault.svelte.ts';
 
 	interface Props {
@@ -20,6 +22,12 @@
 
 	const isBroken = (entry: Entry) =>
 		entry.kind === 'own' ? entry.item.broken : entry.item.problem !== undefined;
+
+	async function currentCode(entry: Entry): Promise<string> {
+		const totp = parseTotp((await vault.open(entry)).totp);
+		if (!totp) throw new AppError('Klíč pro ověřovací kódy je poškozený');
+		return totpCode(totp, Date.now());
+	}
 
 	/** Dlouhý trezor se vykresluje po částech, jak se uživatel blíží ke konci. */
 	function growWhenVisible(element: HTMLElement) {
@@ -60,7 +68,13 @@
 					<Tile title={entry.title} />
 				{/if}
 				<span class="min-w-0 flex-1">
-					<span class="block truncate font-semibold">{entry.title}</span>
+					<span class="flex items-center gap-1.5">
+						<span class="truncate font-semibold">{entry.title}</span>
+						{#if entry.favorite}
+							<Icon name="star" filled class="text-moon size-3.5" />
+							<span class="sr-only">(oblíbené)</span>
+						{/if}
+					</span>
 					<span class="text-muted block truncate text-sm">
 						{#if entry.kind === 'shared'}
 							<span class="text-accent-ink font-semibold">od {entry.item.sender}</span>
@@ -75,16 +89,23 @@
 				{/if}
 			</button>
 			{#if !broken}
+				{#if entry.hasTotp}
+					<span class="hidden @md:block">
+						<CopyButton
+							icon="clock"
+							label="Kopírovat ověřovací kód"
+							value={() => currentCode(entry)}
+							secret
+						/>
+					</span>
+				{/if}
 				{#if entry.username}
 					<CopyButton icon="user" label="Kopírovat uživatelské jméno" value={entry.username} />
 				{/if}
 				<CopyButton
 					icon="key"
 					label="Kopírovat heslo"
-					value={() =>
-						entry.kind === 'own'
-							? vault.revealPassword(entry.item)
-							: vault.revealShared(entry.item)}
+					value={async () => (await vault.open(entry)).password}
 					secret
 				/>
 			{/if}

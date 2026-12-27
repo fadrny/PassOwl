@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import FormModal from './FormModal.svelte';
 	import Input from '../ui/Input.svelte';
-	import { askConfirm } from '#lib/confirm.svelte.ts';
+	import { toasts } from '#lib/toast.svelte.ts';
 	import { AppError } from '#lib/utils/errors.ts';
 	import { type Note, vault } from '#lib/vault.svelte.ts';
 
@@ -24,14 +24,13 @@
 	}
 
 	async function remove() {
-		const agreed = await askConfirm({
-			title: 'Smazat poznámku?',
-			text: `„${note?.title}“ se smaže natrvalo.`,
-			action: 'Smazat',
-			danger: true
+		if (!note) return false;
+		await vault.trashNote(note);
+		toasts.show(`„${note.title}“ je v koši.`, {
+			label: 'Vrátit',
+			run: () => vault.restoreNote(note)
 		});
-		if (agreed && note) await vault.deleteNote(note.id);
-		return agreed;
+		return true;
 	}
 </script>
 
@@ -43,6 +42,7 @@
 	{onClose}
 	onSubmit={save}
 	onDelete={note && remove}
+	deleteLabel="Přesunout do koše"
 >
 	<Input id="note-title" label="Název *" required maxlength={200} bind:value={form.title} />
 	<div>

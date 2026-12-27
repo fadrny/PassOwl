@@ -127,6 +127,8 @@ export interface Credential {
 	 * @format date-time
 	 */
 	updated_at: string;
+	/** Deleted At */
+	deleted_at: string | null;
 }
 
 /** CredentialCreate */
@@ -138,13 +140,13 @@ export interface CredentialCreate {
 	id: string;
 	/**
 	 * Meta
-	 * @maxLength 16000
+	 * @maxLength 64000
 	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
 	 */
 	meta: string;
 	/**
 	 * Secret
-	 * @maxLength 16000
+	 * @maxLength 400000
 	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
 	 */
 	secret: string;
@@ -178,13 +180,13 @@ export interface CredentialUpdate {
 	version: number;
 	/**
 	 * Meta
-	 * @maxLength 16000
+	 * @maxLength 64000
 	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
 	 */
 	meta: string;
 	/**
 	 * Secret
-	 * @maxLength 16000
+	 * @maxLength 400000
 	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
 	 */
 	secret: string;
@@ -238,6 +240,31 @@ export interface KdfParams {
 	kdf_salt: string;
 	/** Kdf Iterations */
 	kdf_iterations: number;
+}
+
+/** Note */
+export interface Note {
+	/**
+	 * Id
+	 * @format uuid
+	 */
+	id: string;
+	/** Data */
+	data: string;
+	/** Version */
+	version: number;
+	/**
+	 * Created At
+	 * @format date-time
+	 */
+	created_at: string;
+	/**
+	 * Updated At
+	 * @format date-time
+	 */
+	updated_at: string;
+	/** Deleted At */
+	deleted_at: string | null;
 }
 
 /** NoteCreate */
@@ -396,7 +423,7 @@ export interface ShareCreate {
 	encrypted_key: string;
 	/**
 	 * Data
-	 * @maxLength 16000
+	 * @maxLength 400000
 	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
 	 */
 	data: string;
@@ -428,7 +455,7 @@ export interface ShareData {
 	encrypted_key: string;
 	/**
 	 * Data
-	 * @maxLength 16000
+	 * @maxLength 400000
 	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
 	 */
 	data: string;
@@ -1164,6 +1191,42 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 				method: 'DELETE',
 				secure: true,
 				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags credentials
+		 * @name TrashCredential
+		 * @summary Trash Credential
+		 * @request POST:/credentials/{item_id}/trash
+		 * @secure
+		 */
+		trashCredential: (itemId: string, params: RequestParams = {}) =>
+			this.request<Credential, HTTPValidationError>({
+				path: `/credentials/${itemId}/trash`,
+				method: 'POST',
+				secure: true,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags credentials
+		 * @name RestoreCredential
+		 * @summary Restore Credential
+		 * @request POST:/credentials/{item_id}/restore
+		 * @secure
+		 */
+		restoreCredential: (itemId: string, params: RequestParams = {}) =>
+			this.request<Credential, HTTPValidationError>({
+				path: `/credentials/${itemId}/restore`,
+				method: 'POST',
+				secure: true,
+				format: 'json',
+				...params
 			})
 	};
 	shares = {
@@ -1217,6 +1280,24 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		deleteShare: (shareId: number, params: RequestParams = {}) =>
 			this.request<void, HTTPValidationError>({
 				path: `/shares/${shareId}`,
+				method: 'DELETE',
+				secure: true,
+				...params
+			})
+	};
+	trash = {
+		/**
+		 * @description Delete everything in the trash for good. Single items go through DELETE on the item.
+		 *
+		 * @tags trash
+		 * @name EmptyTrash
+		 * @summary Empty Trash
+		 * @request DELETE:/trash
+		 * @secure
+		 */
+		emptyTrash: (params: RequestParams = {}) =>
+			this.request<void, any>({
+				path: `/trash`,
 				method: 'DELETE',
 				secure: true,
 				...params
@@ -1303,7 +1384,7 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * @secure
 		 */
 		listNotes: (params: RequestParams = {}) =>
-			this.request<Item[], any>({
+			this.request<Note[], any>({
 				path: `/notes`,
 				method: 'GET',
 				secure: true,
@@ -1321,7 +1402,7 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * @secure
 		 */
 		createNote: (data: NoteCreate, params: RequestParams = {}) =>
-			this.request<Item, HTTPValidationError>({
+			this.request<Note, HTTPValidationError>({
 				path: `/notes`,
 				method: 'POST',
 				body: data,
@@ -1341,7 +1422,7 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * @secure
 		 */
 		updateNote: (itemId: string, data: NoteUpdate, params: RequestParams = {}) =>
-			this.request<Item, HTTPValidationError>({
+			this.request<Note, HTTPValidationError>({
 				path: `/notes/${itemId}`,
 				method: 'PUT',
 				body: data,
@@ -1365,6 +1446,42 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 				path: `/notes/${itemId}`,
 				method: 'DELETE',
 				secure: true,
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags notes
+		 * @name TrashNote
+		 * @summary Trash Note
+		 * @request POST:/notes/{item_id}/trash
+		 * @secure
+		 */
+		trashNote: (itemId: string, params: RequestParams = {}) =>
+			this.request<Note, HTTPValidationError>({
+				path: `/notes/${itemId}/trash`,
+				method: 'POST',
+				secure: true,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags notes
+		 * @name RestoreNote
+		 * @summary Restore Note
+		 * @request POST:/notes/{item_id}/restore
+		 * @secure
+		 */
+		restoreNote: (itemId: string, params: RequestParams = {}) =>
+			this.request<Note, HTTPValidationError>({
+				path: `/notes/${itemId}/restore`,
+				method: 'POST',
+				secure: true,
+				format: 'json',
 				...params
 			})
 	};

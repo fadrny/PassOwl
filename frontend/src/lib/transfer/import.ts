@@ -1,13 +1,31 @@
+import { parseTotp } from '#lib/crypto/totp.ts';
+import {
+	type CredentialSecret,
+	type CustomField,
+	MAX_FIELDS,
+	MAX_HISTORY,
+	MAX_URLS,
+	readMeta,
+	readSecret
+} from '#lib/record.ts';
 import { AppError } from '#lib/utils/errors.ts';
 import { toSafeUrl } from '#lib/utils/safe-url.ts';
 import { parseCsv } from './csv.ts';
 
-export interface PlainCredential {
+export interface PlainCredential extends CredentialSecret {
 	title: string;
 	username: string;
-	url: string;
-	password: string;
+	urls: string[];
+	favorite: boolean;
 	categories: string[];
+}
+
+/** Doplní výchozí hodnoty, i když údaje pocházejí ze starší zálohy nebo cizího souboru. */
+export function toPlainCredential(raw: Record<string, unknown>): PlainCredential {
+	const { title, username, urls } = readMeta(raw);
+	const categories = Array.isArray(raw.categories) ? raw.categories.map(String) : [];
+	const favorite = raw.favorite === true;
+	return { title, username, urls, ...readSecret(raw), favorite, categories };
 }
 
 export interface PlainNote {
@@ -32,7 +50,9 @@ interface BitwardenItem {
 	name?: string | null;
 	notes?: string | null;
 	folderId?: string | null;
-	fields?: { name?: string | null; value?: string | null }[] | null;
+	favorite?: boolean;
+	fields?: { type?: number; name?: string | null; value?: string | null }[] | null;
+	passwordHistory?: { password?: string; lastUsedDate?: string }[] | null;
 	login?: {
 		username?: string | null;
 		password?: string | null;
@@ -44,43 +64,76 @@ interface BitwardenItem {
 const MAX_TITLE = 200;
 const BITWARDEN_LOGIN = 1;
 const BITWARDEN_NOTE = 2;
+const BITWARDEN_HIDDEN_FIELD = 1;
+/** Delší text by se do záznamu nemusel vejít, uloží se jako samostatná poznámka. */
+const MAX_EXTRA_CHARS = 50_000;
+
+interface Login extends Partial<Omit<PlainCredential, 'urls' | 'categories'>> {
+	password: string;
+	urls: string[];
+	category?: string;
+}
+
+const asText = (fields: CustomField[]) =>
+	fields.map(({ label, value }) => (label ? `${label}: ${value}` : value));
 
 /** Sbírá záznamy z cizího správce a hlídá, aby se nic neztratilo potichu. */
 class Collector {
 	readonly credentials: PlainCredential[] = [];
 	readonly notes: PlainNote[] = [];
-	#droppedUrls = 0;
 	#withoutPassword = 0;
 	#unsupported = 0;
+	#tooLong = 0;
 
-	login(
-		title: string,
-		username: string,
-		password: string,
-		url: string,
-		category = '',
-		extra: string[] = []
-	) {
-		title = (title.trim() || hostname(url) || 'Bez názvu').slice(0, MAX_TITLE);
-		const safeUrl = toSafeUrl(url) ?? '';
-		if (url.trim() && !safeUrl) {
-			this.#droppedUrls++;
-			extra = [...extra, `Adresa: ${url}`];
+	login({ urls, category = '', totp = '', fields = [], notes = '', ...rest }: Login) {
+		const safeUrls = urls.flatMap((url) => toSafeUrl(url) ?? []);
+		const extraFields = [...fields];
+		// Adresu aplikace z telefonu ani neznámý druh kódů neumíme použít, ale nesmí se ztratit
+		for (const url of urls) {
+			if (url.trim() && !toSafeUrl(url)) {
+				extraFields.push({ label: 'Adresa', value: url, hidden: false });
+			}
 		}
-		if (password) {
-			this.credentials.push({
-				title,
-				username,
-				url: safeUrl,
-				password,
-				categories: category.trim() ? [category.trim()] : []
-			});
-		} else {
+		for (const url of safeUrls.splice(MAX_URLS)) {
+			extraFields.push({ label: 'Adresa', value: url, hidden: false });
+		}
+		totp = totp.trim();
+		if (totp && !parseTotp(totp)) {
+			extraFields.push({ label: 'Klíč pro ověřovací kódy', value: totp, hidden: true });
+			totp = '';
+		}
+		const title = (rest.title?.trim() || hostname(safeUrls[0]) || 'Bez názvu').slice(0, MAX_TITLE);
+
+		if (!rest.password) {
 			this.#withoutPassword++;
-			extra = [username && `Uživatelské jméno: ${username}`, safeUrl, ...extra];
+			const lines = [
+				rest.username && `Uživatelské jméno: ${rest.username}`,
+				...safeUrls,
+				totp && `Klíč pro ověřovací kódy: ${totp}`,
+				...asText(extraFields),
+				notes
+			];
+			this.note(title, lines.filter(Boolean).join('\n'));
+			return;
 		}
-		const content = extra.filter(Boolean).join('\n');
-		if (content) this.note(`${title} – poznámka`, content);
+		const extras = asText(extraFields).join('\n');
+		const tooLong =
+			extraFields.length > MAX_FIELDS || notes.length + extras.length > MAX_EXTRA_CHARS;
+		if (tooLong) {
+			this.#tooLong++;
+			this.note(`${title} – poznámka`, [notes, extras].filter(Boolean).join('\n'));
+		}
+		this.credentials.push(
+			toPlainCredential({
+				...rest,
+				title,
+				urls: safeUrls,
+				totp,
+				notes: tooLong ? '' : notes,
+				fields: tooLong ? [] : extraFields,
+				categories: category.trim() ? [category.trim()] : []
+			})
+		);
 	}
 
 	note(title: string, content: string) {
@@ -97,10 +150,10 @@ class Collector {
 		}
 		const names = [...new Set(this.credentials.flatMap((item) => item.categories))];
 		const warnings = [
-			this.#droppedUrls &&
-				`${this.#droppedUrls}× adresa, která není webová. Uloží se do poznámky u hesla.`,
 			this.#withoutPassword &&
 				`${this.#withoutPassword}× záznam bez hesla. Uloží se jako poznámka.`,
+			this.#tooLong &&
+				`${this.#tooLong}× příliš dlouhý text u hesla. Uloží se jako samostatná poznámka.`,
 			this.#unsupported &&
 				`${this.#unsupported}× platební karta, identita nebo jiný typ, který PassOwl nepodporuje. Nepřenese se.`
 		].filter((warning) => typeof warning === 'string');
@@ -114,7 +167,7 @@ class Collector {
 	}
 }
 
-function hostname(url: string): string {
+function hostname(url: string | undefined): string {
 	const safe = toSafeUrl(url);
 	return safe ? new URL(safe).hostname : '';
 }
@@ -151,19 +204,30 @@ function parseBitwardenJson(text: string): ImportPreview {
 	);
 	const result = new Collector();
 	for (const item of file.items as BitwardenItem[]) {
-		const extra = [
-			item.notes ?? '',
-			...(item.fields ?? []).map((field) => `${field.name ?? ''}: ${field.value ?? ''}`)
-		];
+		const fields = (item.fields ?? []).map(({ name, value, type }) => ({
+			label: name ?? '',
+			value: value ?? '',
+			hidden: type === BITWARDEN_HIDDEN_FIELD
+		}));
 		if (item.type === BITWARDEN_NOTE) {
-			result.note(item.name ?? '', extra.filter(Boolean).join('\n'));
+			const lines = [item.notes, ...asText(fields)];
+			result.note(item.name ?? '', lines.filter(Boolean).join('\n'));
 		} else if (item.type === BITWARDEN_LOGIN && item.login) {
 			const { username, password, totp, uris } = item.login;
-			const [first, ...others] = (uris ?? []).map(({ uri }) => uri ?? '').filter(Boolean);
-			if (totp) extra.push(`Klíč pro ověřovací kódy (TOTP): ${totp}`);
-			extra.push(...others.map((uri) => `Další adresa: ${uri}`));
-			const folder = folders.get(item.folderId ?? '') ?? '';
-			result.login(item.name ?? '', username ?? '', password ?? '', first ?? '', folder, extra);
+			result.login({
+				title: item.name ?? '',
+				username: username ?? '',
+				password: password ?? '',
+				urls: (uris ?? []).flatMap(({ uri }) => uri || []),
+				category: folders.get(item.folderId ?? ''),
+				notes: item.notes ?? '',
+				totp: totp ?? '',
+				favorite: item.favorite,
+				fields,
+				history: (item.passwordHistory ?? [])
+					.map(({ password = '', lastUsedDate = '' }) => ({ password, changedAt: lastUsedDate }))
+					.slice(0, MAX_HISTORY)
+			});
 		} else {
 			result.skip();
 		}
@@ -171,31 +235,52 @@ function parseBitwardenJson(text: string): ImportPreview {
 	return result.finish('Bitwarden (JSON)');
 }
 
+/** Názvy sloupců v exportech různých správců. */
+const COLUMNS = {
+	title: ['name', 'title'],
+	username: ['username', 'login_username'],
+	password: ['password', 'login_password'],
+	url: ['url', 'login_uri'],
+	notes: ['note', 'notes', 'extra'],
+	totp: ['totp', 'login_totp', 'otpauth'],
+	category: ['category', 'folder', 'grouping', 'group'],
+	favorite: ['favorite', 'fav']
+};
+
 function parseCsvExport(text: string): ImportPreview {
 	const rows = parseCsv(text);
 	const has = (name: string) => rows.length > 0 && name in rows[0];
-	const result = new Collector();
+	const bitwarden = has('login_password');
+	// Prohlížeče, 1Password, LastPass, KeePassXC i vlastní export mají tyto sloupce
+	if (!bitwarden && !(has('password') && has('url') && has('username'))) {
+		throw new AppError(
+			'Neznámý formát souboru. Podporujeme zálohu PassOwl, Bitwarden (JSON, CSV) a CSV z prohlížeče, 1Password, LastPass nebo KeePassXC.'
+		);
+	}
 
-	if (has('login_password')) {
-		for (const row of rows) {
-			const extra = [row.notes, row.fields, row.login_totp && `TOTP: ${row.login_totp}`];
-			if (row.type === 'note') result.note(row.name, extra.filter(Boolean).join('\n'));
-			else if (row.type === 'login') {
-				const { name, login_username, login_password, login_uri, folder } = row;
-				result.login(name, login_username, login_password, login_uri, folder, extra);
-			} else result.skip();
+	const result = new Collector();
+	for (const row of rows) {
+		const get = (column: keyof typeof COLUMNS) =>
+			COLUMNS[column].map((name) => row[name]).find(Boolean) ?? '';
+		// Vlastní pole má Bitwarden v CSV jako řádky „název: hodnota“
+		const notes = [get('notes'), bitwarden && row.fields].filter(Boolean).join('\n');
+		if (bitwarden && row.type === 'note') {
+			result.note(row.name, notes);
+		} else if (bitwarden && row.type !== 'login') {
+			result.skip();
+		} else {
+			result.login({
+				title: get('title'),
+				username: get('username'),
+				password: get('password'),
+				// Bitwarden odděluje víc adres čárkou, ta ale může být i v adrese
+				urls: bitwarden ? get('url').split(/,(?=[a-z][a-z0-9+.-]*:)/i) : [get('url')],
+				category: get('category'),
+				notes,
+				totp: get('totp'),
+				favorite: ['1', 'true'].includes(get('favorite').toLowerCase())
+			});
 		}
-		return result.finish('Bitwarden (CSV)');
 	}
-	// Chrome, Edge, Brave a vlastní export mají stejné sloupce, Firefoxu chybí název
-	if (has('password') && has('url') && has('username')) {
-		for (const row of rows) {
-			const { name = '', username, password, url, category = '', note = '' } = row;
-			result.login(name, username, password, url, category, [note]);
-		}
-		return result.finish('Prohlížeč nebo CSV');
-	}
-	throw new AppError(
-		'Neznámý formát souboru. Podporujeme zálohu PassOwl, Bitwarden (JSON, CSV) a CSV z prohlížeče.'
-	);
+	return result.finish(bitwarden ? 'Bitwarden (CSV)' : 'CSV');
 }
