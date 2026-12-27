@@ -69,5 +69,12 @@ More in [backend/README.md](backend/README.md) and [frontend/README.md](frontend
 Run `alembic upgrade head` before starting a new version of the backend. Deploy the backend and
 the frontend together when the API changes.
 
-> Encryption v2 is not compatible with databases from before December 2026. Create an empty
-> schema, then run `alembic upgrade head`.
+### Upgrading from a version before December 2026
+
+Encryption v2 cannot read the old data. **These steps delete everything in the database**, so make
+a backup first:
+
+1. In the SQL console of the database: `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`
+2. In `backend`, with `DATABASE_URL` pointing at that database: `alembic upgrade head`
+3. Deploy the backend and the frontend together
+4. Register, then make yourself an administrator: `python -m app.cli grant-admin <username>`

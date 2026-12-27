@@ -28,7 +28,8 @@ from .config import get_settings
 engine = create_engine(
     get_settings().database_url,
     pool_pre_ping=True,  # Should handle scale-to-zero
-    connect_args={"connect_timeout": 30},
+    # Connection poolers such as Neon's may hand a prepared statement to a different server connection
+    connect_args={"connect_timeout": 30, "prepare_threshold": None},
 )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
