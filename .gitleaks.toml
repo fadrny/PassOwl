@@ -1,0 +1,12 @@
+# The standard rules, except for two test values that protect nothing.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Published test values"
+regexes = [
+  # The example key from RFC 6238
+  '''^GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ$''',
+  # Expected result for the recovery code 00 01 02 ... 18 in recovery.test.ts
+  '''^zlCFWJYWX736vTqMYXaGByYA4InXm2A4nt7VrIcmAUU=$''',
+]
