@@ -1,12 +1,21 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { type Snippet, onMount } from 'svelte';
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import ConfirmDialog from '#lib/components/modals/ConfirmDialog.svelte';
 	import Toaster from '#lib/components/ui/Toaster.svelte';
+	import { visit } from '#lib/gallery.ts';
+	import { preferences } from '#lib/preferences.svelte.ts';
+	import { backend } from '#lib/backend.svelte.ts';
 	import '../app.css';
 
 	let { children }: { children: Snippet } = $props();
+
+	// Server po nečinnosti usíná. Budí se hned, než člověk stihne vyplnit heslo.
+	onMount(() => {
+		visit.arriving = false;
+		backend.ready().catch(() => {});
+	});
 
 	// Obrazovka se rozpustí v rastru jako na prvních počítačích s okny. V trezoru ne, tam by zdržovala.
 	onNavigate(({ from, to, complete }) => {
@@ -15,7 +24,7 @@
 			inside ||
 			from?.url.pathname === to?.url.pathname ||
 			!document.startViewTransition ||
-			matchMedia('(prefers-reduced-motion: reduce)').matches
+			!preferences.moving
 		) {
 			return;
 		}

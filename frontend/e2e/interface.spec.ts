@@ -226,7 +226,7 @@ test('keyboard, unsaved changes and device settings', async ({ page }) => {
 		expect(await theme()).toBe('dark');
 		await unlock(page);
 		await expect(page.getByLabel('60 minut')).toBeChecked();
-		await page.getByLabel('Podle zařízení').check();
+		await page.getByRole('radiogroup', { name: 'Vzhled' }).getByLabel('Podle zařízení').check();
 		expect(await theme()).toBe('light');
 	});
 });
@@ -248,15 +248,66 @@ test('another guardian stands at the door on every visit', async ({ page }) => {
 	await expect(page.locator('.living.alive')).toHaveCount(0);
 });
 
-test('nothing moves for people who asked their system for less motion', async ({ page }) => {
+test('pictures stand still for people who asked for less motion, until they press play', async ({
+	page
+}) => {
 	const videos: string[] = [];
 	page.on('request', (request) => request.url().endsWith('.mp4') && videos.push(request.url()));
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	for (const path of ['/login', '/register']) {
 		await page.goto(path);
 		await expect(page.locator('.living')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Zastavit pohyb obrazu' })).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Rozhýbat obraz' })).toBeVisible();
 	}
 	await page.waitForLoadState('networkidle');
 	expect(videos).toEqual([]);
+
+	await page.getByRole('button', { name: 'Rozhýbat obraz' }).click();
+	await expect(page.locator('.living.alive')).toBeVisible();
+	await page.reload();
+	await expect(page.locator('.living.alive')).toBeVisible();
+	await page.getByRole('button', { name: 'Zastavit pohyb obrazu' }).click();
+	await expect(page.locator('.living.alive')).toHaveCount(0);
+});
+
+test('the picture is part of the page and is already there without JavaScript', async ({
+	browser
+}) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const page = await context.newPage();
+	for (const path of ['/login', '/register', '/recovery', '/']) {
+		await page.goto(path);
+		const preloaded = await page
+			.locator('link[rel=preload][as=image]')
+			.evaluateAll((links) => links.map((link) => link.getAttribute('href')!));
+		expect(preloaded.length).toBeGreaterThan(0);
+		const plates = await page
+			.locator('.plate')
+			.evaluateAll((all) => all.map((plate) => plate.getAttribute('style')).join());
+		for (const url of preloaded) expect(plates).toContain(url);
+	}
+	await context.close();
+});
+
+test('a sleeping server is given time to wake up', async ({ page }) => {
+	let awake = false;
+	const early: string[] = [];
+	await page.route(/localhost:8000/, async (route) => {
+		if (awake) return route.continue();
+		if (route.request().url().endsWith('/health')) return route.fulfill({ status: 503 });
+		early.push(route.request().url());
+		return route.abort();
+	});
+	await page.goto('/login');
+	await expect(page.getByText('Server se probouzí')).toBeVisible();
+	await page.getByLabel('Uživatelské jméno').fill(`nobody-${run}`);
+	await page.getByLabel('Hlavní heslo', { exact: true }).fill('something-1');
+	await page.getByRole('button', { name: 'Přihlásit se' }).click();
+	await page.waitForTimeout(1000);
+	expect(early).toEqual([]);
+
+	awake = true;
+	await expect(page.getByText('Server je vzhůru.')).toBeVisible();
+	await expect(page.getByText('Nesprávné uživatelské jméno nebo heslo')).toBeVisible();
+	await expect(page.getByText('Server se probouzí')).toBeHidden();
 });

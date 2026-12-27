@@ -2,6 +2,9 @@
 @import '@fontsource-variable/handjet/full.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 @import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
+
+/* Obrazy stojí, viz static/theme.js */
+@custom-variant still (:root[data-motion='still'] &);
 @plugin '@tailwindcss/forms' {
 	strategy: 'base';
 }
@@ -140,13 +143,13 @@
 		display: none;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		*,
+	/* Nastavuje static/theme.js podle systému nebo podle volby v aplikaci. Otáčení oblohy se jen zastaví. */
+	:root[data-motion='still'] {
+		*:not(.turning),
 		::before,
 		::after,
 		::backdrop {
-			animation-duration: 0.01ms !important;
-			animation-iteration-count: 1 !important;
+			animation: none !important;
 			transition: none !important;
 		}
 	}
@@ -419,21 +422,6 @@
 	animation: wake 0.3s steps(4);
 }
 
-/* Obraz se tiskne shora po proužcích a před sebou žene světlo kopírky */
-.printing {
-	animation: print 0.9s steps(18);
-}
-
-.printing::after {
-	content: '';
-	position: absolute;
-	inset: 0 0 auto;
-	height: 6px;
-	background: var(--gold);
-	opacity: 0;
-	animation: scan 0.9s steps(18);
-}
-
 /* Přechod mezi stránkami: stará se rozpadne na body rastru */
 ::view-transition-group(root) {
 	animation-duration: 0.32s;
@@ -483,12 +471,8 @@
 		blink 9s steps(1) 5s infinite;
 }
 
-.motionless .turning {
+:root[data-motion='still'] .turning {
 	animation-play-state: paused;
-}
-
-.motionless .owl-eyes {
-	animation-name: wake, none;
 }
 
 .flame {
@@ -506,26 +490,6 @@
 	}
 	to {
 		clip-path: inset(0);
-	}
-}
-
-@keyframes print {
-	from {
-		clip-path: inset(0 0 100%);
-	}
-	to {
-		clip-path: inset(0);
-	}
-}
-
-@keyframes scan {
-	from {
-		top: 0;
-		opacity: 1;
-	}
-	to {
-		top: 100%;
-		opacity: 1;
 	}
 }
 

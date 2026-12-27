@@ -18,4 +18,21 @@
 	apply();
 	media.addEventListener('change', apply);
 	addEventListener('passowl:theme', apply);
+
+	// Movement follows the device too, but a choice made in the app wins over it
+	const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+	const move = () => {
+		let choice = null;
+		try {
+			choice = localStorage.getItem('passowl:motion');
+		} catch {
+			// The same
+		}
+		const quiet = reduced.matches || navigator.connection?.saveData;
+		const still = choice === 'off' || (choice !== 'on' && quiet);
+		document.documentElement.dataset.motion = still ? 'still' : 'full';
+	};
+	move();
+	reduced.addEventListener('change', move);
+	addEventListener('passowl:motion', move);
 })();

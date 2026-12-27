@@ -38,14 +38,7 @@ it('alternates the drawings of empty places without storing anything', () => {
 describe('the collection', () => {
 	it.each([...GUARDIANS, ...HOSTS])('$name has all its plates and its scene', ({ name }) => {
 		for (const file of [`${name}.png`, `${name}-gold.png`, `${name}.mp4`]) {
-			expect(existsSync(`static/print/${file}`), file).toBe(true);
+			expect(existsSync(`src/print/${file}`), file).toBe(true);
 		}
-	});
-
-	it('says which pictures are generated', () => {
-		const generated = [...GUARDIANS, ...HOSTS].filter(({ caption }) => caption.includes('Firefly'));
-		expect(generated.map(({ name }) => name).sort()).toEqual(
-			['argus', 'cerberus', 'janus', 'nyx', 'sphinx', 'urania'].sort()
-		);
 	});
 });

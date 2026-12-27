@@ -1,3 +1,4 @@
+import { readdir } from 'node:fs/promises';
 import {
 	agree,
 	expect,
@@ -12,7 +13,6 @@ import {
 	test,
 	unlock
 } from './helpers.ts';
-import { GUARDIANS, HOSTS } from '../src/lib/gallery.ts';
 
 const alice = `alice-${run}`;
 const bob = `bob-${run}`;
@@ -203,10 +203,10 @@ test('an idle vault warns, locks and drops its content', async ({ page }) => {
 		...sessionStorage
 	}));
 	// Which picture hung at the door last time. Nothing from inside the vault may add to this list.
-	const art = { 'passowl:art:guardian': GUARDIANS, 'passowl:art:host': HOSTS };
-	for (const [key, pictures] of Object.entries(art)) {
-		expect(pictures.map(({ name }) => name)).toContain(stored[key]);
-		delete stored[key];
+	const pictures = await readdir('src/print');
+	for (const { name, value } of await page.context().cookies()) {
+		expect(name).toMatch(/^passowl-art-(guardian|host)$/);
+		expect(pictures).toContain(`${value}.mp4`);
 	}
 	const own = Object.entries(stored).filter(([key]) => !key.startsWith('sveltekit:'));
 	expect(own).toEqual([['passowl:username', carol]]);
