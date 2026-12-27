@@ -1,0 +1,219 @@
+import {
+	agree,
+	expect,
+	expectNoPlaintext,
+	login,
+	openEntry,
+	recordRequests,
+	register,
+	reveal,
+	row,
+	run,
+	test,
+	unlock
+} from './helpers.ts';
+import { GUARDIANS, HOSTS } from '../src/lib/gallery.ts';
+
+const alice = `alice-${run}`;
+const bob = `bob-${run}`;
+
+const SECRETS = {
+	title: 'Tajna-banka',
+	username: 'jan.tajny',
+	url: 'https://tajna-banka.example/',
+	password: 'Pr1sne-tajne!',
+	changed: 'Zmenene-tajne!',
+	secondUrl: 'https://druha-tajna.example/',
+	recordNote: 'Tajna-poznamka-u-hesla',
+	fieldLabel: 'Tajny-nazev-pole',
+	fieldValue: 'Tajna-hodnota-pole',
+	totp: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+	note: 'Tajny-obsah-poznamky',
+	category: 'Tajna-kategorie'
+};
+
+test('two users share a password from first login to revocation', async ({ browser }) => {
+	test.setTimeout(120_000);
+	const pageA = await (await browser.newContext()).newPage();
+	const pageB = await (await browser.newContext()).newPage();
+	const sentA = recordRequests(pageA);
+	const sentB = recordRequests(pageB);
+	const problems: string[] = [];
+	for (const page of [pageA, pageB]) {
+		page.on('pageerror', (error) => problems.push(error.message));
+		page.on('console', (message) => {
+			// The deliberate wrong password below is logged by the browser as a failed request
+			if (message.type() === 'error' && !message.text().includes('401')) {
+				problems.push(message.text());
+			}
+		});
+	}
+
+	await register(pageA, alice);
+	await register(pageB, bob);
+	await login(pageA, alice);
+	await login(pageB, bob);
+
+	await test.step('category, password and note', async () => {
+		await pageA.goto('/dashboard/categories');
+		await unlock(pageA);
+		await pageA.getByRole('button', { name: 'Přidat kategorii' }).click();
+		await pageA.getByLabel('Název kategorie').fill(SECRETS.category);
+		await pageA.getByRole('button', { name: 'Vytvořit kategorii' }).click();
+		await expect(pageA.getByText(SECRETS.category)).toBeVisible();
+
+		await pageA.getByRole('link', { name: 'Hesla', exact: true }).click();
+		await pageA.getByRole('button', { name: 'Přidat nové heslo' }).click();
+		const form = pageA.getByRole('dialog');
+		await form.getByLabel('Název *').fill(SECRETS.title);
+		await form.getByLabel('Uživatelské jméno').fill(SECRETS.username);
+		await form.getByLabel('Heslo *').fill(SECRETS.password);
+		await form.getByLabel('Web', { exact: true }).fill('tajna-banka.example');
+		await form.getByRole('button', { name: 'Další web' }).click();
+		await form.getByLabel('Další web 1', { exact: true }).fill(SECRETS.secondUrl);
+		await form.getByLabel('Poznámka').fill(SECRETS.recordNote);
+		await form.getByRole('button', { name: 'Vlastní pole' }).click();
+		await form.getByLabel('Název pole').fill(SECRETS.fieldLabel);
+		await form.getByLabel('Hodnota').fill(SECRETS.fieldValue);
+		await form.getByLabel('Skrývat jako heslo').check();
+		await form.getByRole('button', { name: 'Ověřovací kódy' }).click();
+		await form.getByLabel('Klíč pro ověřovací kódy').fill(SECRETS.totp);
+		await expect(form.getByTestId('totp-code')).toHaveText(/^\s*\d{3}\s+\d{3}\s*$/);
+		await form.getByRole('button', { name: SECRETS.category }).click();
+		await form.getByRole('button', { name: 'Přidat heslo' }).click();
+		await expect(form).toBeHidden();
+		await expect(row(pageA, SECRETS.title)).toContainText(SECRETS.category);
+
+		await pageA.getByRole('link', { name: 'Poznámky', exact: true }).click();
+		await pageA.getByRole('button', { name: 'Přidat poznámku' }).click();
+		await pageA.getByLabel('Název *').fill('Poznámka');
+		await pageA.getByLabel('Obsah').fill(SECRETS.note);
+		await pageA.getByRole('button', { name: 'Vytvořit poznámku' }).click();
+		await expect(pageA.getByRole('dialog')).toBeHidden();
+		await expect(pageA.getByText(SECRETS.note)).toBeVisible();
+	});
+
+	await test.step('reveal, copy and search', async () => {
+		await pageA.getByRole('link', { name: 'Hesla', exact: true }).click();
+		const item = row(pageA, SECRETS.title);
+		const detail = await openEntry(pageA, SECRETS.title);
+		await expect(detail).not.toContainText(SECRETS.password);
+		await reveal(pageA, SECRETS.title);
+		await expect(detail).toContainText(SECRETS.password);
+		await item.getByRole('button', { name: 'Kopírovat heslo' }).click();
+		await expect
+			.poll(() => pageA.evaluate(() => navigator.clipboard.readText()))
+			.toBe(SECRETS.password);
+
+		await pageA.getByLabel('Hledat v heslech').fill('neexistuje');
+		await expect(pageA.getByText('Nic nenalezeno')).toBeVisible();
+		await pageA.getByLabel('Hledat v heslech').fill('TAJNÁ jan');
+		await expect(row(pageA, SECRETS.title)).toBeVisible();
+	});
+
+	await test.step('share, then edit what the recipient sees', async () => {
+		await (await openEntry(pageA, SECRETS.title)).getByRole('button', { name: 'Sdílet' }).click();
+		const dialog = pageA.getByRole('dialog');
+		await dialog.getByLabel('Sdílet s dalším uživatelem').fill(bob);
+		await dialog.getByRole('button', { name: 'Vyhledat' }).click();
+		await expect(dialog.getByTestId('contact-code')).toHaveText(/^(\d{5} ?){12}$/);
+		await dialog.getByRole('button', { name: `Sdílet s uživatelem ${bob}` }).click();
+		await expect(dialog.getByText('Sdíleno s uživateli (1)')).toBeVisible();
+		await dialog.getByRole('button', { name: 'Zavřít', exact: true }).click();
+
+		await pageB.goto('/dashboard/passwords');
+		await unlock(pageB);
+		const received = await reveal(pageB, SECRETS.title);
+		await expect(received).toContainText(SECRETS.password);
+		await expect(received).not.toContainText(SECRETS.recordNote);
+		await expect(received).not.toContainText(SECRETS.fieldLabel);
+		await expect(received.getByTestId('totp-code')).toBeHidden();
+
+		await (await openEntry(pageA, SECRETS.title)).getByRole('button', { name: 'Upravit' }).click();
+		await dialog.getByLabel('Heslo *').fill(SECRETS.changed);
+		await dialog.getByRole('button', { name: 'Uložit změny' }).click();
+		await expect(dialog).toBeHidden();
+
+		await pageB.reload();
+		await unlock(pageB);
+		await expect(await reveal(pageB, SECRETS.title)).toContainText(SECRETS.changed);
+	});
+
+	await test.step('a substituted key stops sharing', async () => {
+		// A dishonest server answers the lookup of Bob with somebody else's keys
+		await pageA.route('**/users/lookup*', async (route) => {
+			const url = new URL(route.request().url());
+			url.searchParams.set('username', alice);
+			const other = await (await route.fetch({ url: url.href })).json();
+			await route.fulfill({ json: { ...other, id: 999_999, username: bob } });
+		});
+		await (await openEntry(pageA, SECRETS.title)).getByRole('button', { name: 'Sdílet' }).click();
+		const dialog = pageA.getByRole('dialog');
+		await dialog.getByLabel('Sdílet s dalším uživatelem').fill(bob);
+		await dialog.getByRole('button', { name: 'Vyhledat' }).click();
+		await expect(dialog.getByText('má jiný klíč než dříve')).toBeVisible();
+		await expect(dialog.getByRole('button', { name: /^Sdílet s uživatelem/ })).toBeHidden();
+		await pageA.unroute('**/users/lookup*');
+	});
+
+	await test.step('revoke', async () => {
+		const dialog = pageA.getByRole('dialog');
+		await dialog.getByRole('button', { name: 'Zrušit sdílení' }).click();
+		await agree(pageA, 'Zrušit sdílení');
+		await expect(dialog.getByText('Sdíleno s uživateli (0)')).toBeVisible();
+		await pageB.reload();
+		await unlock(pageB);
+		await expect(pageB.getByText('Zatím tu nejsou žádná hesla')).toBeVisible();
+	});
+
+	await test.step('lock and unlock', async () => {
+		await pageA.reload();
+		await expect(pageA.getByText('Trezor je zamčený')).toBeVisible();
+		await expect(pageA.getByText(SECRETS.title)).toBeHidden();
+		await unlock(pageA, 'wrong password');
+		await expect(pageA.getByText('Nesprávné uživatelské jméno nebo heslo')).toBeVisible();
+		await unlock(pageA);
+		await expect(row(pageA, SECRETS.title)).toBeVisible();
+	});
+
+	expectNoPlaintext(sentA, Object.values(SECRETS));
+	expect(sentB.join('\n')).not.toContain(SECRETS.password);
+	expect(problems).toEqual([]);
+});
+
+test('an idle vault warns, locks and drops its content', async ({ page }) => {
+	const carol = `carol-${run}`;
+	await page.clock.install();
+	await register(page, carol);
+	await login(page, carol);
+	await page.getByRole('link', { name: 'Poznámky', exact: true }).click();
+	await page.getByRole('button', { name: 'Přidat poznámku' }).click();
+	await page.getByLabel('Název *').fill(SECRETS.title);
+	await page.getByRole('button', { name: 'Vytvořit poznámku' }).click();
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await expect(page.getByText(SECRETS.title)).toBeVisible();
+
+	await page.clock.fastForward('14:20');
+	await expect(page.getByRole('alert')).toContainText('trezor zamkne');
+	await page.clock.fastForward('01:00');
+	await expect(page.getByText('Trezor je zamčený')).toBeVisible();
+	await expect(page.getByText(SECRETS.title)).toBeHidden();
+	const stored: Record<string, string> = await page.evaluate(() => ({
+		...localStorage,
+		...sessionStorage
+	}));
+	// Which picture hung at the door last time. Nothing from inside the vault may add to this list.
+	const art = { 'passowl:art:guardian': GUARDIANS, 'passowl:art:host': HOSTS };
+	for (const [key, pictures] of Object.entries(art)) {
+		expect(pictures.map(({ name }) => name)).toContain(stored[key]);
+		delete stored[key];
+	}
+	const own = Object.entries(stored).filter(([key]) => !key.startsWith('sveltekit:'));
+	expect(own).toEqual([['passowl:username', carol]]);
+	expect(JSON.stringify(stored)).not.toContain(SECRETS.title);
+});
+
+test('the dashboard is closed to visitors', async ({ page }) => {
+	await page.goto('/dashboard/passwords');
+	await expect(page).toHaveURL(/\/login$/);
+});

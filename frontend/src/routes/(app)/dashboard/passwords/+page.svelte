@@ -1,338 +1,98 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { PasswordManager, type PasswordUpdateData } from '$lib/services/password-manager';
-	import { CategoryManager } from '$lib/services/category-manager';
-	import { SharingManager } from '$lib/services/sharing-manager';
-	import type { Credential, PasswordCategory, SharedCredentialResponse } from '$lib/services/api';
-	import type { DecryptedSharedPassword } from '$lib/services/sharing-manager';
-	import PasswordTable from '$lib/components/tables/PasswordTable.svelte';
-	import SharedPasswordTable from '$lib/components/tables/SharedPasswordTable.svelte';
-	import PageHeader from '$lib/components/layout/PageHeader.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
-	import AddPasswordModal from '$lib/components/modals/AddPasswordModal.svelte';
-	import EditPasswordModal from '$lib/components/modals/EditPasswordModal.svelte';
-	import SharePasswordModal from '$lib/components/modals/SharePasswordModal.svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import EntryDetail from '#lib/components/entries/EntryDetail.svelte';
+	import EntryList from '#lib/components/entries/EntryList.svelte';
+	import PageHeader from '#lib/components/layout/PageHeader.svelte';
+	import CredentialModal from '#lib/components/modals/CredentialModal.svelte';
+	import ShareModal from '#lib/components/modals/ShareModal.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import FilterChips from '#lib/components/ui/FilterChips.svelte';
+	import Icon from '#lib/components/ui/Icon.svelte';
+	import SearchField from '#lib/components/ui/SearchField.svelte';
+	import { getSafeColor } from '#lib/config/category-colors.ts';
+	import { contacts } from '#lib/contacts.svelte.ts';
+	import { type Entry, type Filter, type Sort, selectEntries, toEntries } from '#lib/entries.ts';
+	import type { CredentialSecret } from '#lib/record.ts';
+	import { type Credential, vault } from '#lib/vault.svelte.ts';
 
-	interface VisiblePasswordState {
-		password: string;
-		encryptedData: string;
-		encryptionIv: string;
-	}
+	const headingId = $props.id();
+	const wide = new MediaQuery('(min-width: 1024px)', true);
 
-	interface PasswordUpdatedPayload {
-		credential: Credential;
-		password?: string;
-	}
+	let search = $state('');
+	let chosenFilter = $state<Filter>('all');
+	let sort = $state<Sort>('title');
+	let editing: { credential: Credential; secret: CredentialSecret } | 'new' | null =
+		$state.raw(null);
+	let sharing: Credential | null = $state.raw(null);
+	let list: HTMLElement | undefined = $state();
+	let openedHere = false;
 
-	let passwords: Credential[] = $state([]);
-	let categories: PasswordCategory[] = $state([]);
-	let decryptedPasswords = $state(new Map<number, VisiblePasswordState>());
-	let pendingUpdatedPassword: (VisiblePasswordState & { id: number }) | null = $state(null);
-	let loading = $state(true);
-	let error: string | null = $state(null);
-	let showAddModal = $state(false);
-	let showEditModal = $state(false);
-	let editingPasswordId: number | undefined = $state(undefined);
-	let editingPasswordData: PasswordUpdateData | undefined = $state(undefined);
-
-	let currentPage = $state(1);
-	let totalPages = $state(1);
-	let totalCount = $state(0);
-	const pageSize = 10;
-
-	let currentSort = $state({ by: '', direction: 'asc' });
-	let currentCategoryFilter: number | null = $state(null);
-
-	let sharedPasswords: SharedCredentialResponse[] = $state([]);
-	let decryptedSharedPasswords = $state(new Map<number, DecryptedSharedPassword>());
-	let showShareModal = $state(false);
-	let sharePasswordId = $state(0);
-	let sharePasswordTitle = $state('');
-
-	let sharedCurrentPage = $state(1);
-	let sharedTotalPages = $state(1);
-	let sharedTotalCount = $state(0);
-	let sharedLoading = $state(false);
-
-	onMount(async () => {
-		await Promise.all([loadPasswords(), loadCategories(), loadSharedPasswords()]);
-	});
-
-	async function loadCategories() {
-		try {
-			const result = await CategoryManager.getCategories();
-			if (result.data) {
-				categories = result.data;
-			}
-		} catch (err) {
-			console.error('Error loading categories:', err);
-		}
-	}
-
-	async function loadPasswords() {
-		loading = true;
-		error = null;
-
-		try {
-			const skip = (currentPage - 1) * pageSize;
-			const params: {
-				skip: number;
-				limit: number;
-				sort_by?: string;
-				sort_direction?: string;
-				filter_category?: number | null;
-			} = {
-				skip,
-				limit: pageSize
-			};
-
-			if (currentSort.by) {
-				params.sort_by = currentSort.by;
-				params.sort_direction = currentSort.direction;
-			}
-
-			if (currentCategoryFilter !== null) {
-				params.filter_category = currentCategoryFilter;
-			}
-
-			const result = await PasswordManager.getPasswords(params);
-
-			if (result.error) {
-				error = result.error.detail;
-				return;
-			}
-
-			const nextPasswords = result.data?.items || [];
-			const nextDecryptedPasswords = new Map<number, VisiblePasswordState>();
-
-			for (const password of nextPasswords) {
-				const decrypted = decryptedPasswords.get(password.id);
-				if (
-					decrypted &&
-					decrypted.encryptedData === password.encrypted_data &&
-					decrypted.encryptionIv === password.encryption_iv
-				) {
-					nextDecryptedPasswords.set(password.id, decrypted);
-				}
-			}
-
-			if (pendingUpdatedPassword) {
-				const updatedPassword = nextPasswords.find(
-					(password) => password.id === pendingUpdatedPassword?.id
-				);
-
-				if (
-					updatedPassword &&
-					updatedPassword.encrypted_data === pendingUpdatedPassword.encryptedData &&
-					updatedPassword.encryption_iv === pendingUpdatedPassword.encryptionIv
-				) {
-					nextDecryptedPasswords.set(updatedPassword.id, {
-						password: pendingUpdatedPassword.password,
-						encryptedData: pendingUpdatedPassword.encryptedData,
-						encryptionIv: pendingUpdatedPassword.encryptionIv
-					});
-				}
-
-				pendingUpdatedPassword = null;
-			}
-
-			passwords = nextPasswords;
-			totalCount = result.data?.total || 0;
-			totalPages = Math.ceil(totalCount / pageSize);
-			decryptedPasswords = nextDecryptedPasswords;
-		} catch (err) {
-			console.error('Error loading passwords:', err);
-			error = 'Nepodařilo se načíst hesla';
-		} finally {
-			loading = false;
-		}
-	}
-
-	async function loadSharedPasswords() {
-		sharedLoading = true;
-		try {
-			const skip = (sharedCurrentPage - 1) * pageSize;
-			const result = await SharingManager.getSharedPasswords({ skip, limit: pageSize });
-
-			if (result.error) {
-				console.error('Error loading shared passwords:', result.error);
-				return;
-			}
-
-			sharedPasswords = result.data?.items || [];
-			sharedTotalCount = result.data?.total || 0;
-			sharedTotalPages = Math.ceil(sharedTotalCount / pageSize);
-			decryptedSharedPasswords.clear();
-			decryptedSharedPasswords = new Map(decryptedSharedPasswords);
-		} catch (err) {
-			console.error('Error loading shared passwords:', err);
-		} finally {
-			sharedLoading = false;
-		}
-	}
-
-	const transformedPasswords = $derived(
-		passwords.map((password) => {
-			const decrypted = decryptedPasswords.get(password.id);
-			return {
-				id: password.id.toString(),
-				name: password.title,
-				username: password.username,
-				encryptedPassword: password.encrypted_data,
-				decryptedPassword: decrypted?.password,
-				url: password.url || undefined,
-				category: password.categories?.[0]
-					? {
-							id: password.categories[0].id.toString(),
-							name: password.categories[0].name,
-							color: password.categories[0].color_hex || '#6B7280'
-						}
-					: undefined,
-				created_at: password.created_at,
-				updated_at: password.updated_at
-			};
-		})
+	const entries = $derived(
+		toEntries(vault.credentials, vault.received, vault.categories, (id) => contacts.isFavorite(id))
 	);
+	const filters = $derived([
+		{ value: 'all' as Filter, label: 'Vše' },
+		...(entries.some((entry) => entry.favorite)
+			? [{ value: 'favorite' as Filter, label: 'Oblíbené' }]
+			: []),
+		...(vault.received.length ? [{ value: 'shared' as Filter, label: 'Sdílené se mnou' }] : []),
+		...vault.categories.map(({ id, name, color }) => ({
+			value: `category:${id}` as Filter,
+			label: name,
+			color: getSafeColor(color)
+		}))
+	]);
+	// Smazaná kategorie nesmí nechat seznam prázdný
+	const filter = $derived(
+		filters.some(({ value }) => value === chosenFilter) ? chosenFilter : 'all'
+	);
+	const visible = $derived(selectEntries(entries, { search, filter, sort }));
+	const opened = $derived(entries.find((entry) => entry.key === page.state.open));
 
-	async function handleDecrypt(passwordId: string) {
-		const id = parseInt(passwordId, 10);
-		const password = passwords.find((item) => item.id === id);
+	const setOpen = (key: string | undefined, replace: boolean) =>
+		goto(page.url.pathname, { state: key ? { open: key } : {}, shallow: true, replace });
 
-		if (!password) return;
-
-		if (decryptedPasswords.has(id)) {
-			decryptedPasswords.delete(id);
-			decryptedPasswords = new Map(decryptedPasswords);
-			return;
-		}
-
-		try {
-			const result = await PasswordManager.decryptPassword(password);
-
-			if (result.error) {
-				alert(`Chyba při dešifrování: ${result.error.detail}`);
-				return;
-			}
-
-			if (result.data) {
-				decryptedPasswords.set(id, {
-					password: result.data.password,
-					encryptedData: password.encrypted_data,
-					encryptionIv: password.encryption_iv
-				});
-				decryptedPasswords = new Map(decryptedPasswords);
-			}
-		} catch (err) {
-			console.error('Error decrypting password:', err);
-			alert('Nepodařilo se dešifrovat heslo');
-		}
+	/** Otevření je krok v historii, takže detail na telefonu zavře i systémové Zpět. */
+	async function open(entry: Entry) {
+		if (entry.key === page.state.open) return;
+		const replace = page.state.open !== undefined;
+		await setOpen(entry.key, replace);
+		if (!replace) openedHere = true;
 	}
 
-	async function handleDecryptShared(sharedId: number) {
-		const sharedCredential = sharedPasswords.find((item) => item.id === sharedId);
-		if (!sharedCredential) return;
-
-		if (decryptedSharedPasswords.has(sharedId)) {
-			decryptedSharedPasswords.delete(sharedId);
-			decryptedSharedPasswords = new Map(decryptedSharedPasswords);
-			return;
-		}
-
-		try {
-			const result = await SharingManager.decryptSharedPassword(sharedCredential);
-
-			if (result.error) {
-				alert(`Chyba při dešifrování: ${result.error.detail}`);
-				return;
-			}
-
-			if (result.data) {
-				decryptedSharedPasswords.set(sharedId, result.data);
-				decryptedSharedPasswords = new Map(decryptedSharedPasswords);
-			}
-		} catch (err) {
-			console.error('Error decrypting shared password:', err);
-			alert('Nepodařilo se dešifrovat sdílené heslo');
-		}
+	function close() {
+		const key = page.state.open;
+		if (openedHere) history.back();
+		else setOpen(undefined, true);
+		openedHere = false;
+		focusEntry(visible.findIndex((entry) => entry.key === key));
 	}
 
-	function handleSortChange(sortBy: string, direction: string) {
-		currentSort = { by: sortBy, direction };
-		currentPage = 1;
-		loadPasswords();
+	function focusEntry(index: number) {
+		list?.querySelectorAll<HTMLElement>('[data-entry]')[index]?.focus();
 	}
 
-	function handleCategoryFilter(categoryId: number | null) {
-		currentCategoryFilter = categoryId;
-		currentPage = 1;
-		loadPasswords();
+	function handleKey(event: KeyboardEvent) {
+		if (document.querySelector('dialog[open]')) return;
+		if (event.key === 'Escape' && opened) return close();
+		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+		const target = event.target as HTMLElement;
+		const inSearch = target.id === 'vault-search';
+		if (!inSearch && !target.matches('[data-entry]')) return;
+		event.preventDefault();
+		const items = [...(list?.querySelectorAll<HTMLElement>('[data-entry]') ?? [])];
+		const next = items.indexOf(target) + (event.key === 'ArrowDown' ? 1 : -1);
+		if (next < 0) document.getElementById('vault-search')?.focus();
+		else focusEntry(next);
 	}
 
-	function handlePageChange(page: number) {
-		currentPage = page;
-		loadPasswords();
-	}
-
-	function handleSharedPageChange(page: number) {
-		sharedCurrentPage = page;
-		loadSharedPasswords();
-	}
-
-	function handleEdit(id: string) {
-		const passwordId = parseInt(id, 10);
-		const password = passwords.find((item) => item.id === passwordId);
-
-		if (password) {
-			editingPasswordId = passwordId;
-			editingPasswordData = {
-				title: password.title,
-				username: password.username,
-				password: '',
-				url: password.url,
-				categoryIds: password.categories?.map((category) => category.id) || []
-			};
-			showEditModal = true;
-		}
-	}
-
-	function handleShare(id: string) {
-		const passwordId = parseInt(id, 10);
-		const password = passwords.find((item) => item.id === passwordId);
-
-		if (password) {
-			sharePasswordId = passwordId;
-			sharePasswordTitle = password.title;
-			showShareModal = true;
-		}
-	}
-
-	function handlePasswordAdded() {
-		loadPasswords();
-		showAddModal = false;
-	}
-
-	function handlePasswordUpdated(payload?: PasswordUpdatedPayload) {
-		if (payload?.password) {
-			pendingUpdatedPassword = {
-				id: payload.credential.id,
-				password: payload.password,
-				encryptedData: payload.credential.encrypted_data,
-				encryptionIv: payload.credential.encryption_iv
-			};
-		}
-
-		loadPasswords();
-		showEditModal = false;
-	}
-
-	function handlePasswordDeleted() {
-		loadPasswords();
-		showEditModal = false;
-	}
-
-	function handlePasswordShared() {
-		showShareModal = false;
-		loadSharedPasswords();
+	/** Na telefonu je detail samostatná obrazovka: dialog udrží fokus a skryje seznam. */
+	function showFullScreen(dialog: HTMLDialogElement) {
+		dialog.showModal();
+		return () => dialog.close();
 	}
 </script>
 
@@ -340,68 +100,136 @@
 	<title>Hesla - PassOwl</title>
 </svelte:head>
 
-<div class="space-y-6">
-	<PageHeader
-		title="Hesla"
-		description="Spravujte svá hesla bezpečně a na jednom místě."
-		buttonText="Přidat nové heslo"
-		onButtonClick={() => (showAddModal = true)}
+<svelte:window onkeydown={handleKey} />
+
+{#snippet detail(entry: Entry, phone: boolean)}
+	{#key `${entry.key}:${entry.updatedAt}`}
+		<EntryDetail
+			{entry}
+			{headingId}
+			{phone}
+			onClose={close}
+			onEdit={(credential, secret) => (editing = { credential, secret })}
+			onShare={(item) => (sharing = item)}
+		/>
+	{/key}
+{/snippet}
+
+<PageHeader title="Hesla" buttonText="Přidat nové heslo" onButtonClick={() => (editing = 'new')} />
+
+{#if entries.length === 0}
+	<div class="card mt-5">
+		<EmptyState
+			art={['key', 'padlock']}
+			title="Zatím tu nejsou žádná hesla"
+			text="Přidejte první, nebo si přeneste všechna najednou z prohlížeče či jiného správce."
+		>
+			<Button icon="plus" onclick={() => (editing = 'new')}>Přidat heslo</Button>
+			<Button variant="secondary" icon="download" href="/dashboard/settings/backups">
+				Přenést hesla
+			</Button>
+		</EmptyState>
+	</div>
+{:else}
+	<div class="mt-5 space-y-3">
+		<div class="flex gap-3">
+			<SearchField label="Hledat v heslech" bind:value={search} />
+			<label class="shrink-0">
+				<span class="sr-only">Řazení</span>
+				<select class="field max-sm:w-40" bind:value={sort}>
+					<option value="title">Podle názvu</option>
+					<option value="updated">Naposledy upravené</option>
+					<option value="created">Nejnovější</option>
+				</select>
+			</label>
+		</div>
+		{#if filters.length > 1}
+			<FilterChips
+				label="Filtr"
+				{filters}
+				value={filter}
+				onChange={(next) => (chosenFilter = next)}
+			/>
+		{/if}
+	</div>
+
+	<div class="mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start lg:gap-6">
+		<div bind:this={list}>
+			<p class="sr-only" role="status">Zobrazeno hesel: {visible.length}</p>
+			{#if visible.length}
+				<EntryList entries={visible} openKey={opened?.key} onOpen={open} />
+			{:else}
+				<div class="card">
+					<EmptyState
+						art={['lamp', 'astrolabe']}
+						title="Nic nenalezeno"
+						text="Zkuste jiný výraz nebo zrušte filtr."
+					>
+						<Button
+							variant="secondary"
+							onclick={() => {
+								search = '';
+								chosenFilter = 'all';
+							}}
+						>
+							Zobrazit vše
+						</Button>
+					</EmptyState>
+				</div>
+			{/if}
+		</div>
+
+		{#if wide.current}
+			<section
+				class="card sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+				aria-labelledby={opened ? headingId : undefined}
+				aria-label={opened ? undefined : 'Detail hesla'}
+			>
+				{#if opened}
+					{@render detail(opened, false)}
+				{:else}
+					<div class="text-muted px-6 py-16 text-center">
+						<p>Vyberte heslo ze seznamu.</p>
+						<p class="mt-2 text-sm">
+							Hledání otevřete odkudkoli klávesou <kbd class="border-ink border px-1.5 py-0.5">
+								/
+							</kbd>
+							nebo <kbd class="border-ink border px-1.5 py-0.5">Ctrl K</kbd>, seznamem projdete
+							šipkami.
+						</p>
+					</div>
+				{/if}
+			</section>
+		{:else if opened}
+			<dialog
+				{@attach showFullScreen}
+				class="bg-surface text-ink m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto pt-[env(safe-area-inset-top)]"
+				aria-labelledby={headingId}
+				oncancel={(event) => {
+					event.preventDefault();
+					close();
+				}}
+			>
+				{@render detail(opened, true)}
+			</dialog>
+		{/if}
+	</div>
+{/if}
+
+{#if vault.trashedCredentials.length > 0}
+	<p class="mt-4 text-sm">
+		<a href="/dashboard/trash" class="link inline-flex min-h-11 items-center gap-2">
+			<Icon name="trash" class="size-4" /> Smazaná hesla v koši ({vault.trashedCredentials.length})
+		</a>
+	</p>
+{/if}
+
+{#if editing}
+	<CredentialModal
+		edited={editing === 'new' ? undefined : editing}
+		onClose={() => (editing = null)}
 	/>
-
-	{#if error}
-		<ErrorMessage message={error} />
-	{/if}
-
-	<PasswordTable
-		passwords={transformedPasswords}
-		{categories}
-		{loading}
-		{currentPage}
-		{totalPages}
-		{totalCount}
-		onDecrypt={handleDecrypt}
-		onEdit={handleEdit}
-		onShare={handleShare}
-		onSortChange={handleSortChange}
-		onCategoryFilter={handleCategoryFilter}
-		onPageChange={handlePageChange}
-		{currentSort}
-		{currentCategoryFilter}
-	/>
-
-	<SharedPasswordTable
-		{sharedPasswords}
-		{decryptedSharedPasswords}
-		currentPage={sharedCurrentPage}
-		totalPages={sharedTotalPages}
-		totalCount={sharedTotalCount}
-		loading={sharedLoading}
-		onDecrypt={handleDecryptShared}
-		onPageChange={handleSharedPageChange}
-	/>
-</div>
-
-<AddPasswordModal
-	open={showAddModal}
-	onClose={() => (showAddModal = false)}
-	{categories}
-	onPasswordAdded={handlePasswordAdded}
-/>
-
-<EditPasswordModal
-	open={showEditModal}
-	onClose={() => (showEditModal = false)}
-	passwordId={editingPasswordId}
-	initialData={editingPasswordData}
-	{categories}
-	onPasswordUpdated={handlePasswordUpdated}
-	onPasswordDeleted={handlePasswordDeleted}
-/>
-
-<SharePasswordModal
-	open={showShareModal}
-	onClose={() => (showShareModal = false)}
-	passwordId={sharePasswordId}
-	passwordTitle={sharePasswordTitle}
-	onShared={handlePasswordShared}
-/>
+{/if}
+{#if sharing}
+	<ShareModal credential={sharing} onClose={() => (sharing = null)} />
+{/if}

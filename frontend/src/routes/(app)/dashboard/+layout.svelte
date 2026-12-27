@@ -1,111 +1,66 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
-	import '../../../app.css';
-	import { onMount, onDestroy } from 'svelte';
+	import { type Snippet, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { authUser, AuthStore } from '$lib/stores/auth.js';
-	import Navigation from '$lib/components/layout/Navigation.svelte';
-	import ReauthModal from '$lib/components/modals/ReauthModal.svelte';
-	import { reauthManager } from '$lib/services/reauth-manager';
+	import LockScreen from '#lib/components/forms/LockScreen.svelte';
+	import Navigation from '#lib/components/layout/Navigation.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
+	import Skeleton from '#lib/components/ui/Skeleton.svelte';
+	import { confirmation } from '#lib/confirm.svelte.ts';
+	import { session } from '#lib/session.svelte.ts';
+	import { toasts } from '#lib/toast.svelte.ts';
+	import { vault } from '#lib/vault.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 
-	// Reaktivní store pro re-auth modal
-	let showReauthModal = $state(false);
-	let isReauthInProgress = $state(false);
-
-	// Unsubscribe funkce
-	let unsubscribeModal: (() => void) | null = null;
-	let unsubscribeProgress: (() => void) | null = null;
-
-	onMount(() => {
-		AuthStore.initialize();
-
-		if (!$authUser.isLoggedIn) {
-			goto('/login');
-			return;
-		}
-
-		// Subscribe na store změny pro re-auth
-		unsubscribeModal = reauthManager.showReauthModal.subscribe((value) => {
-			showReauthModal = value;
-		});
-
-		unsubscribeProgress = reauthManager.isReauthInProgress.subscribe((value) => {
-			isReauthInProgress = value;
-		});
-
-		// Spustíme monitoring šifrovacího klíče
-		reauthManager.startMonitoring();
-	});
-
-	onDestroy(() => {
-		// Cleanup subscriptions
-		if (unsubscribeModal) {
-			unsubscribeModal();
-		}
-		if (unsubscribeProgress) {
-			unsubscribeProgress();
-		}
-
-		// Zastavíme monitoring
-		reauthManager.stopMonitoring();
-	});
-
-	// Reagujeme na změny přihlášení
 	$effect(() => {
-		if ($authUser.isLoggedIn) {
-			reauthManager.startMonitoring();
-		} else {
-			reauthManager.stopMonitoring();
+		if (session.status === 'anonymous') goto('/login', { replace: true });
+		if (session.status === 'unlocked') untrack(() => vault.load());
+		else {
+			untrack(() => {
+				toasts.clear();
+				confirmation.answer(false);
+			});
 		}
 	});
 
-	// Přidáme reaktivní klíč pro vynutění re-renderu
-	let childrenKey = $state(0);
+	const searchField = () => document.getElementById('vault-search') as HTMLInputElement | null;
 
-	function handleReauthSuccess() {
-		reauthManager.onReauthSuccess();
-
-		// Vynutíme re-render children incrementováním klíče
-		childrenKey++;
-	}
-
-	function handleReauthTimeout() {
-		reauthManager.onReauthTimeout();
+	/** Ctrl+K nebo lomítko najde hledání odkudkoli. */
+	async function handleKey(event: KeyboardEvent) {
+		if (session.status !== 'unlocked' || document.querySelector('dialog[open]')) return;
+		const typing = (event.target as HTMLElement).closest?.('input, textarea, select');
+		const slash = event.key === '/' && !typing && !event.ctrlKey && !event.metaKey;
+		const palette = event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey);
+		if (!slash && !palette) return;
+		event.preventDefault();
+		if (!searchField()) {
+			await goto('/dashboard/passwords');
+			await tick();
+		}
+		searchField()?.focus();
+		searchField()?.select();
 	}
 </script>
 
-<svelte:head>
-	<title>Dashboard - PassOwl</title>
-</svelte:head>
+<svelte:window onkeydown={handleKey} />
 
-<Navigation />
+{#if session.status === 'locked'}
+	<LockScreen />
+{:else if session.status === 'unlocked'}
+	<Navigation />
 
-<main class="mx-auto max-w-7xl py-6 sm:px-6 lg:px-8">
-	<div class="px-4 py-6 sm:px-0">
-		{#key childrenKey}
-			{@render children()}
-		{/key}
-	</div>
-</main>
-
-<!-- Re-auth modal -->
-<ReauthModal
-	open={showReauthModal}
-	onSuccess={handleReauthSuccess}
-	onTimeout={handleReauthTimeout}
-	timeoutMinutes={10}
-/>
-
-<!-- Optional: Overlay při re-autentizaci -->
-{#if isReauthInProgress && !showReauthModal}
-	<div class="bg-opacity-50 fixed inset-0 z-40 flex items-center justify-center bg-black">
-		<div class="mx-4 max-w-sm rounded-lg bg-white p-6">
-			<div class="flex items-center">
-				<div class="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"></div>
-				<span class="ml-3 text-gray-900">Ověřování...</span>
+	<main class="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-28 sm:px-6 md:pb-12 lg:px-8 lg:pt-8">
+		{#if vault.error}
+			<div class="mb-6 space-y-3">
+				<ErrorMessage message={vault.error} />
+				<Button variant="secondary" onclick={() => vault.load()}>Zkusit znovu</Button>
 			</div>
-		</div>
-	</div>
+		{/if}
+		{#if vault.loaded}
+			{@render children()}
+		{:else if !vault.error}
+			<Skeleton label="Dešifrování trezoru..." />
+		{/if}
+	</main>
 {/if}

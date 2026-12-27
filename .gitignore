@@ -1,5 +1,7 @@
 *.env
-backend/app/routers/__pycache__/
-backend/app/__pycache__/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
 db/.idea/
 backend/.idea/

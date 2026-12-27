@@ -1,45 +1,34 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { browser } from '$app/environment';
-	import { AuthService } from '$lib/services/auth';
-	import { validateRegisterCredentials } from '$lib/utils/validation';
-	import Button from '$lib/components/ui/Button.svelte';
-	import Input from '$lib/components/ui/Input.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
-	import type { RegisterCredentials } from '$lib/types/auth';
+	import Button from '#lib/components/ui/Button.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
+	import Input from '#lib/components/ui/Input.svelte';
+	import NewPasswordFields from '#lib/components/forms/NewPasswordFields.svelte';
+	import { session } from '#lib/session.svelte.ts';
+	import { AppError, errorMessage } from '#lib/utils/errors.ts';
 
-	let credentials: RegisterCredentials = $state({
-		username: '',
-		password: '',
-		passwordConfirm: ''
-	});
-	let errors: string[] = $state([]);
+	let username = $state('');
+	let password = $state('');
+	let understood = $state(false);
+	let error = $state('');
 	let loading = $state(false);
+	let fields: NewPasswordFields;
 
 	async function handleSubmit() {
-		if (loading || !browser) return;
-
-		const validation = validateRegisterCredentials(credentials);
-		if (!validation.isValid) {
-			errors = validation.errors;
-			return;
-		}
-
+		if (loading) return;
 		loading = true;
-		errors = [];
-
+		error = '';
 		try {
-			const result = await AuthService.register(credentials);
-
-			if (result.error) {
-				errors = [result.error.detail];
-				return;
+			if (!/^[a-z0-9._-]{3,32}$/.test(username.trim().toLowerCase())) {
+				throw new AppError(
+					'Uživatelské jméno musí mít 3 až 32 znaků: písmena bez diakritiky, číslice, tečka, pomlčka nebo podtržítko'
+				);
 			}
-
-			goto('/login?registered=true');
+			await fields.validate();
+			await session.register(username, password);
+			await goto('/login?registered=true');
 		} catch (err) {
-			console.error('Registration error:', err);
-			errors = ['Nastala neočekávaná chyba'];
+			error = errorMessage(err, 'Registrace se nezdařila');
 		} finally {
 			loading = false;
 		}
@@ -47,47 +36,37 @@
 </script>
 
 <form
-	class="space-y-6"
-	onsubmit={(e) => {
-		e.preventDefault();
+	class="space-y-5"
+	onsubmit={(event) => {
+		event.preventDefault();
 		handleSubmit();
 	}}
 >
 	<Input
-		type="text"
 		name="username"
 		id="username"
 		label="Uživatelské jméno"
 		autocomplete="username"
+		autocapitalize="off"
 		required
-		bind:value={credentials.username}
+		bind:value={username}
 	/>
 
-	<Input
-		type="password"
-		name="password"
-		id="password"
-		label="Heslo"
-		autocomplete="new-password"
-		required
-		bind:value={credentials.password}
-	/>
+	<NewPasswordFields bind:this={fields} bind:password {username} />
 
-	<Input
-		type="password"
-		name="password-confirm"
-		id="password-confirm"
-		label="Heslo pro kontrolu"
-		autocomplete="new-password"
-		required
-		bind:value={credentials.passwordConfirm}
-	/>
+	<label class="bg-warn-soft text-warn-ink flex gap-3 p-3 text-sm">
+		<input type="checkbox" class="check" required bind:checked={understood} />
+		<span>
+			Rozumím, že zapomenuté hlavní heslo mi <strong>nikdo neobnoví</strong>. Zpátky mě pustí jen
+			záchranný kód, který si po přihlášení uložím.
+		</span>
+	</label>
 
-	{#if errors.length > 0}
-		<ErrorMessage message={errors[0]} />
+	{#if error}
+		<ErrorMessage message={error} />
 	{/if}
 
-	<Button type="submit" variant="primary" size="lg" disabled={loading} {loading}>
-		{loading ? 'Registrování...' : 'Registrovat se'}
+	<Button type="submit" size="lg" full {loading}>
+		{loading ? 'Vytváření klíčů...' : 'Registrovat se'}
 	</Button>
 </form>

@@ -1,57 +1,46 @@
-## Prerequisites
+# PassOwl API
 
-- Python 3.11+
-- PostgreSQL database (local or cloud)
-- pip package manager
+FastAPI and PostgreSQL. Setup is in the [main README](../README.md).
 
-## Setup
+## Tests
 
-### 1. Install Python Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 2. Configure Environment
-
-Create `.env` file based on `.env.example`:
+They need a real PostgreSQL. The database from `docker-compose.yml` works without any settings,
+otherwise point `TEST_DATABASE_URL` at a throwaway database with "test" in its name.
 
 ```bash
-cp .env.example .env
+pip install --require-hashes -r requirements-dev.txt
+pytest
+ruff check .
 ```
 
-Edit `.env` and set your database connection:
+## Administration
 
 ```bash
-DATABASE_URL=postgresql://username:password@host:port/database?sslmode=require
-SECRET_KEY=your_very_secret_jwt_key_here
+python -m app.cli grant-admin alice    # may read the audit log and the list of users
+python -m app.cli disable-two-factor alice    # lost phone and recovery code, verify who is asking first
+python -m app.cli revoke-admin alice
+python -m app.cli clean-up             # the API does this by itself once a day
 ```
 
-### 3. Setup Database
+## Changing the database
 
-**Manually run the SQL schema script in your PostgreSQL environment:**
+Change the models in `app/database.py`, then:
 
 ```bash
-# Connect to your PostgreSQL database and run:
-psql -U username -d database_name -f db/schema.sql
-
-# Or if using cloud database (like Neon):
-psql "postgresql://username:password@host:port/database?sslmode=require" -f db/schema.sql
+alembic revision --autogenerate -m "what changed"   # review the generated file
+alembic upgrade head
 ```
 
-The schema script will:
-- Create all required tables with proper relationships
-- Set up indexes for performance
-- Create default roles ('user', 'admin')
-- Add triggers for automatic timestamp updates
+`../db/db.sql` is a generated overview and CI checks that it is current. Keep its two comment
+lines and replace the rest with the output of `alembic upgrade head --sql`.
 
-### 4. Start the Server
+`../db/stats_role.sql` creates an optional read-only role that sees only `user_statistics_view`.
+
+## Changing dependencies
+
+Edit `requirements.in` or `requirements-dev.in`, then lock them with hashes:
 
 ```bash
-python run.py
+uv pip compile --universal --generate-hashes --python-version 3.12 requirements.in -o requirements.txt
+uv pip compile --universal --generate-hashes --python-version 3.12 requirements-dev.in -o requirements-dev.txt
 ```
-
-The API will be available at:
-- **API Base:** http://localhost:8000
-- **Interactive Docs:** http://localhost:8000/docs
-- **OpenAPI Schema:** http://localhost:8000/openapi.json

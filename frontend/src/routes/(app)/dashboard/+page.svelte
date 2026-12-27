@@ -1,141 +1,188 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import DashboardCard from '$lib/components/layout/DashboardCard.svelte';
 	import { goto } from '$app/navigation';
-	import { StatsManager } from '$lib/services/stats-manager';
-	import type { UserStats } from '$lib/services/api';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Icon from '#lib/components/ui/Icon.svelte';
+	import StarChart from '#lib/components/ui/StarChart.svelte';
+	import Tile from '#lib/components/ui/Tile.svelte';
+	import { contacts } from '#lib/contacts.svelte.ts';
+	import { type Entry, selectEntries, toEntries } from '#lib/entries.ts';
+	import { session } from '#lib/session.svelte.ts';
+	import { plural } from '#lib/utils/format.ts';
+	import { vault } from '#lib/vault.svelte.ts';
 
-	let stats: UserStats | null = $state(null);
-	let loading = $state(true);
-	let error: string | null = $state(null);
+	const BACKUP_DAYS = 90;
 
-	onMount(async () => {
-		await loadStats();
-	});
-
-	async function loadStats() {
-		loading = true;
-		error = null;
-
-		try {
-			const result = await StatsManager.getUserStats();
-
-			if (result.error) {
-				error = result.error.detail;
-				console.error('Error loading stats:', result.error);
-			} else {
-				stats = result.data || null;
+	const entries = $derived(
+		toEntries(vault.credentials, vault.received, vault.categories, (id) => contacts.isFavorite(id))
+	);
+	const lists = $derived(
+		[
+			{
+				title: 'Oblíbené',
+				items: selectEntries(entries, { search: '', filter: 'favorite', sort: 'title' }).slice(0, 8)
+			},
+			{
+				title: 'Naposledy upravené',
+				items: selectEntries(entries, { search: '', filter: 'all', sort: 'updated' }).slice(0, 5)
 			}
-		} catch (err) {
-			console.error('Failed to load stats:', err);
-			error = 'Nepodařilo se načíst statistiky';
-		} finally {
-			loading = false;
+		].filter(({ items }) => items.length > 0)
+	);
+	const isEmpty = $derived(vault.credentials.length + vault.notes.length === 0);
+
+	const counts = $derived([
+		{
+			href: '/dashboard/passwords',
+			count: vault.credentials.length,
+			label: plural(vault.credentials.length, 'heslo', 'hesla', 'hesel')
+		},
+		{
+			href: '/dashboard/notes',
+			count: vault.notes.length,
+			label: plural(vault.notes.length, 'poznámka', 'poznámky', 'poznámek')
+		},
+		{
+			href: '/dashboard/categories',
+			count: vault.categories.length,
+			label: plural(vault.categories.length, 'kategorie', 'kategorie', 'kategorií')
 		}
-	}
+	]);
+
+	const backupIsFresh = $derived(
+		contacts.backupAt !== undefined &&
+			Date.now() - Date.parse(contacts.backupAt) < BACKUP_DAYS * 86_400_000
+	);
+	const tasks = $derived(
+		[
+			{
+				done: Boolean(session.user?.recovery_created_at),
+				title: 'Uložte si záchranný kód',
+				text: 'Bez něj zapomenuté hlavní heslo znamená ztrátu všech dat.',
+				href: '/dashboard/settings/security'
+			},
+			{
+				done: Boolean(session.user?.passkey_count),
+				title: 'Odemykejte otiskem nebo obličejem',
+				text: 'Přidejte si přístupový klíč a hlavní heslo zadávejte jen výjimečně.',
+				href: '/dashboard/settings/security'
+			},
+			{
+				done: Boolean(session.user?.two_factor),
+				title: 'Zapněte ověření druhým krokem',
+				text: 'Uhodnuté heslo pak samo k přihlášení nestačí.',
+				href: '/dashboard/settings/security'
+			},
+			{
+				done: backupIsFresh,
+				title: contacts.backupAt ? 'Obnovte zálohu' : 'Stáhněte si zálohu',
+				text: 'Zašifrovaný soubor vám zůstane, i kdyby tento server zmizel.',
+				href: '/dashboard/settings/backups'
+			}
+		].filter((task) => !task.done)
+	);
+
+	const openEntry = (entry: Entry) => goto('/dashboard/passwords', { state: { open: entry.key } });
 </script>
 
 <svelte:head>
-	<title>Dashboard - PassOwl</title>
+	<title>Přehled - PassOwl</title>
 </svelte:head>
 
-<div class="space-y-6">
-	<!-- Hlavní nadpis -->
-	<div class="rounded-lg border-4 border-dashed border-gray-200 p-8">
-		<h1 class="mb-2 text-3xl font-bold text-gray-900">Vítejte v PassOwl!</h1>
-		<p class="mb-6 text-lg text-gray-600">
-			Vaše bezpečná aplikace pro správu hesel je připravena k použití.
-		</p>
-
-		{#if error}
-			<div class="mb-6 rounded-md border border-yellow-200 bg-yellow-50 p-4">
-				<div class="flex">
-					<svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
-						<path
-							fill-rule="evenodd"
-							d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-							clip-rule="evenodd"
-						/>
-					</svg>
-					<div class="ml-3">
-						<p class="text-sm text-yellow-700">
-							{error}
-						</p>
-					</div>
-				</div>
+<section
+	class="bg-night text-on-night border-ink grid items-center gap-6 border-2 p-5 sm:p-8 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
+>
+	<div>
+		{#if isEmpty}
+			<h1 class="font-display text-5xl leading-none font-bold sm:text-6xl">Vítejte v PassOwl!</h1>
+			<p class="mt-4 max-w-prose text-lg">
+				Trezor je připravený a prázdný. Začněte prvním heslem, nebo si přeneste všechna z prohlížeče
+				či jiného správce.
+			</p>
+			<div class="mt-6 flex flex-wrap gap-3">
+				<Button href="/dashboard/passwords" icon="plus" variant="secondary">
+					Přidat první heslo
+				</Button>
+				<Button href="/dashboard/settings/backups" icon="download" variant="secondary">
+					Přenést hesla
+				</Button>
 			</div>
-		{/if}
-
-		<!-- Statistiky -->
-		<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-			<DashboardCard
-				title="Hesla"
-				description="Spravujte svá hesla bezpečně a organizovaně"
-				buttonText="Zobrazit hesla"
-				count={stats ? stats.own_credentials_count : null}
-				{loading}
-				onclick={() => goto('/dashboard/passwords')}
-			/>
-
-			<DashboardCard
-				title="Bezpečné poznámky"
-				description="Ukládejte důležité informace šifrovaně"
-				buttonText="Zobrazit poznámky"
-				count={stats ? stats.secure_notes_count : null}
-				{loading}
-				onclick={() => goto('/dashboard/notes')}
-			/>
-
-			<DashboardCard
-				title="Kategorie"
-				description="Organizujte svá hesla do kategorií"
-				buttonText="Spravovat kategorie"
-				count={stats ? stats.categories_count : null}
-				{loading}
-				onclick={() => goto('/dashboard/categories')}
-			/>
-		</div>
-
-		<!-- Dodatečné statistiky -->
-		{#if stats && stats.shared_credentials_count > 0}
-			<div class="mt-8 rounded-lg border border-blue-200 bg-blue-50 p-4">
-				<div class="flex items-center">
-					<svg class="h-5 w-5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							stroke-width="2"
-							d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-						/>
-					</svg>
-					<div class="ml-3">
-						<h3 class="text-sm font-medium text-blue-800">Sdílená hesla</h3>
-						<div class="mt-1 text-sm text-blue-700">
-							<p>
-								S vámi je sdíleno <span class="font-semibold">{stats.shared_credentials_count}</span
-								>
-								{#if stats.shared_credentials_count === 1}
-									heslo
-								{:else if stats.shared_credentials_count >= 2 && stats.shared_credentials_count <= 4}
-									hesla
-								{:else}
-									hesel
-								{/if}
-								od jiných uživatelů.
-							</p>
-						</div>
-						<div class="mt-3">
-							<button
-								type="button"
-								onclick={() => goto('/dashboard/passwords')}
-								class="text-sm font-medium text-blue-600 hover:text-blue-500"
-							>
-								Zobrazit sdílená hesla →
-							</button>
-						</div>
-					</div>
-				</div>
-			</div>
+		{:else}
+			<h1 class="font-display text-5xl leading-none font-bold wrap-break-word sm:text-6xl">
+				Vítejte, {session.username}
+			</h1>
+			<ul class="mt-6 flex flex-wrap gap-x-8 gap-y-2 sm:mt-10">
+				{#each counts as { href, count, label } (href)}
+					<li>
+						<a {href} class="hover:text-gold block">
+							<span class="font-display block text-7xl leading-none font-bold">{count}</span>
+							<span class="underline underline-offset-4">{label}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
 		{/if}
 	</div>
+	<StarChart {entries} class="mx-auto w-full max-w-88" />
+</section>
+
+<div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start">
+	{#if lists.length > 0}
+		<div class="min-w-0 space-y-5">
+			{#each lists as { title, items } (title)}
+				<section class="card overflow-hidden" aria-label={title}>
+					<h2 class="border-ink font-display border-b-2 px-5 pt-3 pb-2 text-2xl font-bold">
+						{title}
+					</h2>
+					<ul class="divide-line divide-y">
+						{#each items as entry (entry.key)}
+							<li>
+								<button
+									type="button"
+									class="hover:bg-sunken flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left"
+									onclick={() => openEntry(entry)}
+								>
+									<Tile title={entry.title} />
+									<span class="min-w-0 flex-1">
+										<span class="block truncate font-semibold">{entry.title}</span>
+										<span class="text-muted block truncate text-sm">
+											{entry.kind === 'shared' ? `od ${entry.item.sender}` : entry.username}
+										</span>
+									</span>
+									<Icon name="chevron" class="text-muted size-4" />
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/each}
+		</div>{/if}
+
+	{#if !isEmpty}
+		<section class="card overflow-hidden" aria-labelledby="tasks-heading">
+			<h2
+				id="tasks-heading"
+				class="border-ink font-display border-b-2 px-5 pt-3 pb-2 text-2xl font-bold"
+			>
+				Ať o nic nepřijdete
+			</h2>
+			{#if tasks.length === 0}
+				<p class="text-ok-ink flex items-center gap-3 px-5 pb-5">
+					<Icon name="shield" /> Všechno důležité máte hotové.
+				</p>
+			{:else}
+				<ul class="divide-line divide-y">
+					{#each tasks as { title, text, href } (title)}
+						<li>
+							<a {href} class="hover:bg-sunken flex items-center gap-3 px-5 py-3">
+								<span class="min-w-0 flex-1">
+									<span class="text-accent-ink block font-semibold">{title}</span>
+									<span class="text-muted block text-sm">{text}</span>
+								</span>
+								<Icon name="chevron" class="text-muted size-4" />
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+	{/if}
 </div>

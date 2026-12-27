@@ -1,38 +1,24 @@
 <script lang="ts">
-	import Button from '$lib/components/ui/Button.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
 
 	interface Props {
 		title: string;
-		description: string;
+		description?: string;
 		buttonText?: string;
-		buttonVariant?: 'primary' | 'secondary' | 'danger' | 'ghost';
-		buttonSize?: 'sm' | 'md' | 'lg';
 		onButtonClick?: () => void;
-		showButton?: boolean;
 	}
 
-	let {
-		title,
-		description,
-		buttonText = '',
-		buttonVariant = 'primary',
-		buttonSize = 'lg',
-		onButtonClick,
-		showButton = true
-	}: Props = $props();
+	let { title, description, buttonText, onButtonClick }: Props = $props();
 </script>
 
-<div class="flex items-center justify-between">
+<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
 	<div>
-		<h1 class="text-2xl font-bold text-gray-900">{title}</h1>
-		<p class="mt-1 text-sm text-gray-600">
-			{description}
-		</p>
+		<h1 class="font-display text-4xl font-bold">{title}</h1>
+		{#if description}
+			<p class="text-muted mt-1 max-w-prose">{description}</p>
+		{/if}
 	</div>
-
-	{#if showButton && buttonText}
-		<Button type="button" variant={buttonVariant} size={buttonSize} onclick={onButtonClick}>
-			{buttonText}
-		</Button>
+	{#if buttonText}
+		<Button icon="plus" onclick={onButtonClick}>{buttonText}</Button>
 	{/if}
 </div>

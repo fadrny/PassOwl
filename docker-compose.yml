@@ -1,0 +1,22 @@
+# PostgreSQL for local development and tests only:  docker compose up -d
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: passowl
+    ports:
+      # Reachable from this computer only. 5433 does not collide with an installed PostgreSQL.
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - data:/var/lib/postgresql/data
+    configs:
+      - source: test-database
+        target: /docker-entrypoint-initdb.d/test-database.sql
+
+configs:
+  test-database:
+    content: CREATE DATABASE passowl_test;
+
+volumes:
+  data:
