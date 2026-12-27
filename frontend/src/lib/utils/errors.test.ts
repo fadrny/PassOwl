@@ -9,6 +9,7 @@ describe('errorMessage', () => {
 		[{ status: 409, error: { detail: 'This record already exists' } }, 'záloha'],
 		[{ status: 422, error: { detail: [{ loc: ['body', 'meta'] }] } }, 'Neplatná hodnota: meta'],
 		[{ status: 422, error: { detail: [] } }, 'záloha'],
+		[{ status: 403, error: { detail: 'Not enough permissions' } }, 'nemáte oprávnění'],
 		[{ status: 429 }, 'Příliš mnoho pokusů'],
 		[{ status: 500, error: null }, 'záloha'],
 		[new Error('internal detail'), 'záloha'],

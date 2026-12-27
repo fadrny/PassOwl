@@ -7,7 +7,7 @@ interface ApiFailure {
 }
 
 export const STALE_MESSAGE =
-	'Záznam se mezitím změnil jinde. Načetli jsme aktuální verzi, zkontrolujte ji a uložte znovu.';
+	'Záznam se mezitím změnil jinde. Novou verzi uvidíte po zavření okna, dalším uložením ji přepíšete.';
 
 const CONFLICTS: [string, string][] = [
 	['Changed elsewhere', STALE_MESSAGE],
@@ -31,6 +31,8 @@ export function errorMessage(error: unknown, fallback: string): string {
 	switch (status) {
 		case 401:
 			return 'Přihlášení vypršelo';
+		case 403:
+			return 'K této akci nemáte oprávnění';
 		case 409:
 			return CONFLICTS.find(([start]) => String(detail).startsWith(start))?.[1] ?? fallback;
 		case 413:

@@ -24,8 +24,8 @@
 		event.preventDefault();
 		event.stopPropagation();
 		showDropdown = false;
+		// Na přihlášení přesměruje layout
 		session.logout();
-		goto('/', { replace: true });
 	}
 
 	function toggleDropdown(event: Event) {
