@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import PasskeyButton from './PasskeyButton.svelte';
 	import Button from '../ui/Button.svelte';
 	import Callout from '../ui/Callout.svelte';
 	import ErrorMessage from '../ui/ErrorMessage.svelte';
@@ -90,6 +91,9 @@
 		<Button type="submit" size="lg" full {loading}>
 			{lostPhone ? 'Přihlásit se záchranným kódem' : 'Potvrdit'}
 		</Button>
+		{#if pending.hasPasskey && !lostPhone}
+			<PasskeyButton onUse={() => session.confirmWithPasskey(pending, remember).then(onDone)} />
+		{/if}
 		<div class="flex flex-wrap justify-between gap-x-4">
 			<button type="button" class="link min-h-11" onclick={onCancel}>Zpět</button>
 			<button

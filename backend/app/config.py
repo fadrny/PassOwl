@@ -2,8 +2,9 @@
 import os
 from functools import lru_cache
 from typing import Annotated, Optional
+from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 MIN_SECRET_BYTES = 32
@@ -20,10 +21,13 @@ class Settings(BaseSettings):
     database_url: str
     secret_key: str
     allowed_origins: Annotated[list[str], NoDecode]
+    # The web address passkeys belong to. They stop working when it changes.
+    passkey_rp_id: str = ""
     access_token_expire_minutes: Annotated[int, Field(ge=5, le=60)] = 15
     audit_log_retention_days: Annotated[int, Field(ge=1)] = 90
-    # From one address. Raise it when a whole class or office registers at once.
+    # From one address. Raise them when a whole class or office shares one.
     registrations_per_hour: Annotated[int, Field(ge=1)] = 10
+    logins_per_quarter_hour: Annotated[int, Field(ge=10)] = 60
     cloudinary_cloud_name: Optional[str] = None
     # Render sets RENDER=true and sits behind Cloudflare, which overwrites this header.
     client_ip_header: Optional[str] = "CF-Connecting-IP" if os.getenv("RENDER") else None
@@ -45,6 +49,15 @@ class Settings(BaseSettings):
         if not value or "*" in value:
             raise ValueError("ALLOWED_ORIGINS must list explicit origins")
         return value
+
+    @model_validator(mode="after")
+    def _passkey_address(self):
+        host = urlsplit(self.allowed_origins[0]).hostname or ""
+        self.passkey_rp_id = self.passkey_rp_id.strip().lower() or host
+        # Browsers would refuse it, better to find out at the start
+        if host != self.passkey_rp_id and not host.endswith(f".{self.passkey_rp_id}"):
+            raise ValueError("PASSKEY_RP_ID must be the host of the first ALLOWED_ORIGINS, or its parent domain")
+        return self
 
     @field_validator("cloudinary_cloud_name", "client_ip_header")
     @classmethod

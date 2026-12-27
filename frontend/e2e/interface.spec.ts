@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import {
 	type Page,
+	addAuthenticator,
+	addPasskey,
 	addPassword,
 	card,
 	expect,
@@ -140,6 +142,10 @@ for (const [device, size] of Object.entries({ computer: DESKTOP, phone: PHONE })
 			await audit(page, `settings-${section}`);
 		}
 		await nav(page, 'Zabezpečení');
+		await addAuthenticator(page);
+		await addPasskey(page);
+		await expect(page.getByRole('list', { name: 'Přístupové klíče' })).toBeVisible();
+		await audit(page, 'passkeys');
 		await card(page, 'Záchranný kód').getByLabel('Hlavní heslo').fill(PASSWORD);
 		await page.getByRole('button', { name: 'Vytvořit záchranný kód' }).click();
 		await expect(page.getByTestId('recovery-code')).toBeVisible();
@@ -156,7 +162,13 @@ for (const [device, size] of Object.entries({ computer: DESKTOP, phone: PHONE })
 		await page.getByRole('button', { name: 'Zapnout' }).click();
 		await expect(page.getByRole('button', { name: 'Vypnout' })).toBeVisible();
 		await page.reload();
+		await page.getByRole('button', { name: 'Otisk' }).click();
+		await expect(page.getByRole('button', { name: 'Vypnout' })).toBeVisible();
+		await page.reload();
+		await expect(page.getByText('Trezor je zamčený')).toBeVisible();
+		await audit(page, 'locked-passkey');
 		await unlock(page);
+		await expect(page.getByLabel('Kód z ověřovací aplikace')).toBeVisible();
 		await audit(page, 'second-step');
 		await page
 			.getByLabel('Kód z ověřovací aplikace')

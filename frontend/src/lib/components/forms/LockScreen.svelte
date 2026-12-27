@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PasskeyButton from './PasskeyButton.svelte';
 	import SecondStep from './SecondStep.svelte';
 	import AuthCard from '../layout/AuthCard.svelte';
 	import Button from '../ui/Button.svelte';
@@ -11,6 +12,7 @@
 	let pending = $state.raw<PendingLogin | null>(null);
 	let error = $state('');
 	let loading = $state(false);
+	const passkeyFirst = session.prefersPasskey;
 
 	async function unlock() {
 		if (loading) return;
@@ -27,7 +29,7 @@
 
 	/** Po zamčení stačí rovnou psát. Na telefonu by klávesnice zakryla půl obrazovky. */
 	function focusPassword(form: HTMLFormElement) {
-		if (matchMedia('(pointer: fine)').matches) {
+		if (!passkeyFirst && matchMedia('(pointer: fine)').matches) {
 			form.querySelector<HTMLInputElement>('#unlock-password')?.focus();
 		}
 	}
@@ -37,11 +39,18 @@
 	<title>Zamčeno - PassOwl</title>
 </svelte:head>
 
+{#snippet passkey()}
+	<PasskeyButton primary={passkeyFirst} onUse={() => session.loginWithPasskey()} />
+{/snippet}
+
 <main class="flex flex-1 flex-col px-5 py-10">
 	<AuthCard title="Trezor je zamčený" asleep={!loading}>
 		{#if pending}
 			<SecondStep {pending} onDone={() => {}} onCancel={() => (pending = null)} />
 		{:else}
+			{#if passkeyFirst}
+				<div class="mb-5">{@render passkey()}</div>
+			{/if}
 			<form
 				{@attach focusPassword}
 				class="space-y-5"
@@ -51,7 +60,8 @@
 				}}
 			>
 				<p class="text-muted text-center">
-					Pokračujte hlavním heslem uživatele <strong class="text-ink">{session.username}</strong>.
+					{passkeyFirst ? 'Nebo zadejte hlavní heslo' : 'Pokračujte hlavním heslem'} uživatele
+					<strong class="text-ink">{session.username}</strong>.
 				</p>
 				<input type="hidden" name="username" autocomplete="username" value={session.username} />
 				<PasswordInput
@@ -64,10 +74,19 @@
 				{#if error}
 					<ErrorMessage message={error} />
 				{/if}
-				<Button type="submit" size="lg" full {loading}>
+				<Button
+					type="submit"
+					size="lg"
+					full
+					variant={passkeyFirst ? 'secondary' : 'primary'}
+					{loading}
+				>
 					{loading ? 'Odemykání...' : 'Odemknout'}
 				</Button>
 			</form>
+			{#if !passkeyFirst}
+				<div class="mt-3">{@render passkey()}</div>
+			{/if}
 		{/if}
 		{#snippet footer()}
 			<div class="flex flex-wrap justify-center gap-x-6">

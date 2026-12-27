@@ -52,8 +52,13 @@
 
 	async function finish() {
 		await session.finishRecovery(opened!, password, newCode);
-		toasts.show('Hotovo. Trezor teď otevírá nové heslo.');
-		await goto('/dashboard');
+		if (session.user?.passkey_count) {
+			toasts.show('Hotovo. Projděte si přístupové klíče a cizí odeberte.');
+			await goto('/dashboard/settings/security');
+		} else {
+			toasts.show('Hotovo. Trezor teď otevírá nové heslo.');
+			await goto('/dashboard');
+		}
 	}
 </script>
 

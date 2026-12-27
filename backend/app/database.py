@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     Column,
     DateTime,
     ForeignKey,
@@ -99,10 +100,20 @@ class User(Base):
     # Encrypted, see two_factor.py. The last used time step stops a code from working twice.
     totp_secret: Mapped[str | None]
     totp_last_step: Mapped[int | None]
+    # Identifies the user to authenticators, see passkeys.py
+    passkey_handle: Mapped[str | None] = mapped_column(String(100), unique=True)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _created()
 
     roles: Mapped[list[Role]] = relationship(secondary=user_roles, order_by=Role.id)
+
+    passkeys: Mapped[list["Passkey"]] = relationship(
+        back_populates="user", order_by="Passkey.id", passive_deletes=True,
+    )
+
+    @property
+    def passkey_count(self) -> int:
+        return len(self.passkeys)
 
     @property
     def two_factor(self) -> bool:
@@ -195,6 +206,28 @@ class TrustedDevice(Base):
     created_at: Mapped[datetime] = _created()
     last_used_at: Mapped[datetime] = _created()
     expires_at: Mapped[datetime]
+
+
+class Passkey(Base):
+    __tablename__ = "passkeys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_id()
+    credential_id: Mapped[str] = mapped_column(unique=True)
+    public_key: Mapped[str]
+    sign_count: Mapped[int] = mapped_column(BigInteger)
+    # Vault key wrapped by a secret only the passkey can produce. Without it the passkey
+    # works as a second step only.
+    wrapped_vault_key: Mapped[str | None]
+    name: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = _created()
+    last_used_at: Mapped[datetime | None]
+
+    user: Mapped[User] = relationship(back_populates="passkeys")
+
+    @property
+    def opens_vault(self) -> bool:
+        return self.wrapped_vault_key is not None
 
 
 class AuditLog(Base):

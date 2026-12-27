@@ -28,8 +28,6 @@ class Limit:
 
 
 QUARTER_HOUR = timedelta(minutes=15)
-SALTS_PER_IP = Limit("salts-ip", 60, QUARTER_HOUR)
-LOGIN_PER_IP = Limit("login-ip", 60, QUARTER_HOUR)
 LOGIN_PER_USER_AND_IP = Limit("login-user-ip", 10, QUARTER_HOUR)
 RECOVERY_PER_USER_AND_IP = Limit("recovery-user-ip", 10, QUARTER_HOUR)
 SECOND_STEP_PER_USER = Limit("second-step-user", 10, QUARTER_HOUR)
@@ -38,6 +36,11 @@ SEARCH_PER_USER = Limit("search-user", 60, QUARTER_HOUR)
 
 def registrations_per_ip() -> Limit:
     return Limit("register-ip", get_settings().registrations_per_hour, timedelta(hours=1))
+
+
+def logins_per_ip(step: str) -> Limit:
+    """Counted separately for each step of a login: salt, password, passkey."""
+    return Limit(f"{step}-ip", get_settings().logins_per_quarter_hour, QUARTER_HOUR)
 
 
 def client_ip(request: Request) -> str:

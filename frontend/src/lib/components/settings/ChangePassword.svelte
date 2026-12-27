@@ -14,7 +14,8 @@
 		await session.changePassword(current, password);
 		current = password = '';
 		formKey++;
-		return 'Hlavní heslo je změněné. Ostatní zařízení se musí přihlásit znovu.';
+		const review = session.user?.passkey_count ? ' Přístupové klíče platí dál, cizí odeberte.' : '';
+		return `Hlavní heslo je změněné. Ostatní zařízení se musí přihlásit znovu.${review}`;
 	}
 </script>
 

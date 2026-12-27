@@ -7,6 +7,7 @@
 	import DevicePreferences from '#lib/components/settings/DevicePreferences.svelte';
 	import ExportVault from '#lib/components/settings/ExportVault.svelte';
 	import ImportVault from '#lib/components/settings/ImportVault.svelte';
+	import Passkeys from '#lib/components/settings/Passkeys.svelte';
 	import RecentActivity from '#lib/components/settings/RecentActivity.svelte';
 	import RecoveryCode from '#lib/components/settings/RecoveryCode.svelte';
 	import SettingsForm from '#lib/components/settings/SettingsForm.svelte';
@@ -57,6 +58,7 @@
 
 	<div class="space-y-5">
 		{#if section === 'security'}
+			<Passkeys />
 			<RecoveryCode />
 			<TwoFactor />
 			<ChangePassword />

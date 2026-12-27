@@ -61,7 +61,7 @@ def test_password_confirmation_returns_the_wrapped_key(alice):
 
 def test_password_alone_does_not_open_a_protected_account(client, protected):
     response = login(client)
-    assert response.status_code == 200 and list(response.json()) == ["ticket"]
+    assert response.status_code == 200 and set(response.json()) == {"ticket", "has_passkey"}
     session = second_step(client, response.json()["ticket"])
     assert session.status_code == 200, session.text
     assert session.json()["keys"]["wrapped_vault_key"] == envelope("vault-alice")

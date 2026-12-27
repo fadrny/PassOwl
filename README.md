@@ -11,6 +11,7 @@ the browser, so the server stores data it cannot read. Student project for KPTW2
   and contacts can be verified by comparing a code
 - Notes, custom fields, several addresses, login codes (TOTP) and the last 10 passwords in every record
 - Trash with undo, emptied after 30 days
+- Unlocking with a fingerprint, face or PIN (passkeys), still end-to-end encrypted
 - Printed recovery code for a forgotten master password or a lost phone
 - Two-factor login with any authenticator app, trusted devices, recent activity
 - Search, favourites, password and passphrase generator, clipboard cleared after 30 seconds
@@ -69,6 +70,8 @@ More in [backend/README.md](backend/README.md) and [frontend/README.md](frontend
 | Backend  | `CLOUDINARY_CLOUD_NAME`    | Only for avatars                                                                                                                                                  |
 | Backend  | `AUDIT_LOG_RETENTION_DAYS` | Optional, 90 by default                                                                                                                                           |
 | Backend  | `REGISTRATIONS_PER_HOUR`   | Optional, new accounts per hour from one address, 10 by default                                                                                                   |
+| Backend  | `LOGINS_PER_QUARTER_HOUR`  | Optional, login attempts per 15 minutes from one address, 60 by default                                                                                           |
+| Backend  | `PASSKEY_RP_ID`            | Optional, the address passkeys belong to, by default the host of the first allowed origin. Changing it makes all passkeys useless                                 |
 | Frontend | `PUBLIC_API_URL`           | Address of the API, needed at build time too                                                                                                                      |
 | Frontend | `SECRET_CLOUDINARY_*`      | Only for avatars                                                                                                                                                  |
 

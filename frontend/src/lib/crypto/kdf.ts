@@ -57,7 +57,7 @@ export async function derivePasswordKeys(
 /** Z jednoho tajemství dva nezávislé klíče: důkaz pro server a klíč, který zůstane v prohlížeči. */
 export async function splitKey(
 	secret: ArrayBuffer | Bytes,
-	label: '' | 'recovery-' = ''
+	label: '' | 'recovery-' | 'passkey-' = ''
 ): Promise<PasswordKeys> {
 	const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, [
 		'deriveBits',

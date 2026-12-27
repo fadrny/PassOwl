@@ -103,3 +103,37 @@ export async function keepRecoveryCode(page: Page, button: string) {
 	await page.getByRole('button', { name: button }).click();
 	return groups.join('-');
 }
+
+/** A simulated phone or laptop with a fingerprint reader. Works in Chromium only. */
+export async function addAuthenticator(page: Page, hasPrf = true) {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('WebAuthn.enable');
+	const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+		options: {
+			protocol: 'ctap2',
+			ctap2Version: 'ctap2_1',
+			transport: 'internal',
+			hasResidentKey: true,
+			hasUserVerification: true,
+			isUserVerified: true,
+			automaticPresenceSimulation: true,
+			hasPrf
+		}
+	});
+	return {
+		/** Another finger: the person is not who the device expects. */
+		verify: (isUserVerified: boolean) =>
+			cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified })
+	};
+}
+
+export const usePasskeyButton = (page: Page) =>
+	page.getByRole('button', { name: 'Otisk, obličej nebo PIN' }).click();
+
+export async function addPasskey(page: Page) {
+	const form = card(page, 'Odemykání otiskem');
+	await form.getByRole('button', { name: 'Přidat přístupový klíč' }).click();
+	await form.getByLabel('Hlavní heslo').fill(PASSWORD);
+	await form.getByRole('button', { name: 'Pokračovat' }).click();
+	return form;
+}

@@ -1,7 +1,8 @@
 import base64
 import binascii
+import json
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
@@ -36,9 +37,19 @@ LookupUsername = Annotated[str, BeforeValidator(_normalize), Field(max_length=64
 NewUsername = Annotated[str, BeforeValidator(_normalize), Field(pattern=r"^[a-z0-9._-]{3,32}$")]
 AuthKey = _base64(32, 32)
 Salt = _base64(16, 16)
+
+
+def _small_answer(value: dict) -> dict:
+    # The library checks the content, this only keeps out absurd sizes
+    if len(json.dumps(value)) > 20_000:
+        raise ValueError("The passkey answer is too long")
+    return value
+
+
 Ticket = Annotated[str, Field(min_length=20, max_length=100)]
 Code = Annotated[str, Field(pattern=r"^\d{6}$")]
 DeviceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+PasskeyAnswer = Annotated[dict[str, Any], AfterValidator(_small_answer)]
 KdfIterations = Annotated[int, Field(ge=MIN_KDF_ITERATIONS, le=10_000_000)]
 PublicKey = _base64(64, 1024)
 SmallEnvelope = _envelope(16_000)
@@ -150,10 +161,46 @@ class User(FromRow):
     roles: list[Role] = []
 
 
+class PasskeyOptions(BaseModel):
+    """What the browser passes to WebAuthn, and the ticket to send back with the answer."""
+    ticket: str
+    options: dict[str, Any]
+
+
+class PasskeyCreate(BaseModel):
+    ticket: Ticket
+    credential: PasskeyAnswer
+    name: DeviceName
+    # Missing when the authenticator cannot produce a secret
+    wrapped_vault_key: SmallEnvelope | None = None
+
+
+class PasskeyLoginStart(BaseModel):
+    login_ticket: Ticket | None = None
+
+
+class PasskeyLogin(BaseModel):
+    ticket: Ticket
+    credential: PasskeyAnswer
+    # Only when the passkey is the second step after the password
+    login_ticket: Ticket | None = None
+    device_name: DeviceName
+    remember: bool = False
+
+
+class Passkey(FromRow):
+    id: int
+    name: str
+    opens_vault: bool
+    created_at: datetime
+    last_used_at: datetime | None
+
+
 class Account(User):
     """A user's own account, with details others do not see."""
     two_factor: bool
     recovery_created_at: datetime | None
+    passkey_count: int
 
 
 class WrappedVaultKey(FromRow):
@@ -179,11 +226,14 @@ class Session(Token):
     keys: UserKeys
     # Only after a second step: send it with the next login to skip that step
     device_token: str | None = None
+    # Only after a login with a passkey: the vault key it opens
+    passkey_vault_key: str | None = None
 
 
 class SecondStep(BaseModel):
-    """The password was right, the login continues with a code."""
+    """The password was right, the login continues with a code or a passkey."""
     ticket: str
+    has_passkey: bool
 
 
 class TrustedDevice(FromRow):

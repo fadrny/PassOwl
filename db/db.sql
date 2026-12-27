@@ -229,5 +229,30 @@ CREATE INDEX ix_trusted_devices_user_id ON trusted_devices (user_id);
 
 UPDATE alembic_version SET version_num='0003' WHERE alembic_version.version_num = '0002';
 
+-- Running upgrade 0003 -> 0004
+
+ALTER TABLE users ADD COLUMN passkey_handle VARCHAR(100);
+
+ALTER TABLE users ADD CONSTRAINT uq_users_passkey_handle UNIQUE (passkey_handle);
+
+CREATE TABLE passkeys (
+    id SERIAL NOT NULL, 
+    user_id INTEGER NOT NULL, 
+    credential_id TEXT NOT NULL, 
+    public_key TEXT NOT NULL, 
+    sign_count BIGINT NOT NULL, 
+    wrapped_vault_key TEXT, 
+    name VARCHAR(100) NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    last_used_at TIMESTAMP WITH TIME ZONE, 
+    CONSTRAINT pk_passkeys PRIMARY KEY (id), 
+    CONSTRAINT fk_passkeys_user_id FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_passkeys_credential_id UNIQUE (credential_id)
+);
+
+CREATE INDEX ix_passkeys_user_id ON passkeys (user_id);
+
+UPDATE alembic_version SET version_num='0004' WHERE alembic_version.version_num = '0003';
+
 COMMIT;
 

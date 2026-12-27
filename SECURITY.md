@@ -35,6 +35,11 @@ master password + random salt
   single-use ticket valid for 5 minutes, never the wrapped vault key. Each code works once and ten
   attempts are allowed per account in 15 minutes. The TOTP secret is stored encrypted with a key derived
   from `SECRET_KEY`.
+- **Passkeys** are the only other way in. The server checks a signature that a copied or changed website
+  cannot obtain, with a single-use challenge. The authenticator also gives the browser a secret (the
+  WebAuthn PRF extension) that opens one more wrapped copy of the vault key. The server never receives
+  that secret. A fingerprint, face or PIN is always required, so a passkey counts as both factors.
+  Without the PRF extension a passkey can only replace the code in two-factor login.
 - **A trusted device** skips the code for 12 hours in the same tab, or for 30 days when you ask for it. It
   still needs the master password. A stolen device token is therefore useless on its own.
 - **Keys and the login token live in memory only.** The vault locks after 15 minutes without
@@ -44,7 +49,7 @@ master password + random salt
 
 Usernames, avatars, who shares with whom, the number and approximate size of records, which
 passwords are in the same category, what is in the trash, times of changes, names of trusted devices
-(such as "Edge, Windows"), the secret for two-factor login, IP addresses in the hosting provider's logs,
+(such as "Edge, Windows") and passkeys, the secret for two-factor login, IP addresses in the hosting provider's logs,
 and an audit log of actions without their content (kept for 90 days). Avatars are public images on
 Cloudinary.
 
@@ -66,6 +71,8 @@ Cloudinary.
 - **An infected computer** or a malicious browser extension.
 - **Someone who finds your recovery code.** With your username it opens the whole vault, without the
   master password and without your phone. Keep it like an identity card, away from the computer.
+- **Whoever can unlock your phone or your Google, Apple or Microsoft account.** Synced passkeys are as
+  safe as the account that syncs them. Remove a passkey in the settings when you lose the device.
 - **Losing both the master password and the recovery code.** Nobody can open the vault then.
 - **Two-factor login does not protect a stolen database.** It stops others from logging in with your
   password. Data already copied is protected by the strength of the master password alone.

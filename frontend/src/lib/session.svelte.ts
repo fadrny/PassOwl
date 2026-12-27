@@ -1,5 +1,5 @@
 import { api, setUnauthorizedHandler } from '#lib/services/api-client.ts';
-import type { Account, Session as ApiSession, Token } from '#lib/services/api.ts';
+import type { Account, Session as ApiSession, Passkey, Token } from '#lib/services/api.ts';
 import { type Bytes, randomBytes } from '#lib/crypto/encoding.ts';
 import { importKey, open, openJson, seal, sealJson } from '#lib/crypto/envelope.ts';
 import {
@@ -9,6 +9,7 @@ import {
 	importIdentity
 } from '#lib/crypto/identity.ts';
 import { type KdfParams, derivePasswordKeys, newKdfParams } from '#lib/crypto/kdf.ts';
+import { createPasskey, toBase64Url, usePasskey } from '#lib/passkey.ts';
 import { deriveRecoveryKeys, newRecoveryCode } from '#lib/crypto/recovery.ts';
 import { preferences } from '#lib/preferences.svelte.ts';
 import { deviceName } from '#lib/utils/device-name.ts';
@@ -18,6 +19,8 @@ export const WARNING_MS = 60_000;
 const RENEW_BEFORE_MS = 5 * 60_000;
 const USERNAME_KEY = 'passowl:username';
 const DEVICE_KEY = 'passowl:device:';
+/** Toto zařízení se naposledy otevřelo přístupovým klíčem, zamčená obrazovka ho nabídne první. */
+const PASSKEY_KEY = 'passowl:passkey';
 const WRONG_PASSWORD = 'Nesprávné hlavní heslo';
 const WRONG_LOGIN = 'Nesprávné uživatelské jméno nebo heslo';
 const WRONG_RECOVERY_CODE =
@@ -35,12 +38,21 @@ export interface PendingLogin {
 	username: string;
 	ticket: string;
 	wrapKey: CryptoKey;
+	/** Místo kódu z telefonu jde použít i přístupový klíč. */
+	hasPasskey: boolean;
 }
 
 /** Nový záchranný kód. Začne platit až uložením, do té doby platí ten starý. */
 export interface RecoveryDraft {
 	code: string;
 	save: () => Promise<void>;
+}
+
+/** Přístupový klíč vytvořený v zařízení, který ještě není uložený. */
+export interface PasskeyDraft {
+	/** Skutečně klíč použije a řekne, jestli umí otevřít trezor. */
+	test: () => Promise<boolean>;
+	save: (name: string) => Promise<Passkey>;
 }
 
 /** Trezor otevřený záchranným kódem, který čeká na nové hlavní heslo. */
@@ -157,9 +169,9 @@ class Session {
 		);
 		if ('ticket' in data) {
 			deviceToken.clear(username);
-			return { username, ticket: data.ticket, wrapKey };
+			return { username, ticket: data.ticket, wrapKey, hasPasskey: data.has_passkey };
 		}
-		await this.#open(username, data, wrapKey);
+		await this.#openWithPassword(username, data, wrapKey);
 		return null;
 	}
 
@@ -182,7 +194,7 @@ class Session {
 			}
 		);
 		if (data.device_token) deviceToken.save(username, data.device_token, remember);
-		await this.#open(username, data, wrapKey);
+		await this.#openWithPassword(username, data, wrapKey);
 	}
 
 	/** Ztracený telefon: druhý krok se vypne a záchranný kód přestane platit. */
@@ -193,7 +205,7 @@ class Session {
 			api.auth.loginWithRecoveryCode({ ticket, recovery_key: keys.authKey }),
 			{ 401: LOGIN_EXPIRED, 403: 'Záchranný kód nesouhlasí' }
 		);
-		await this.#open(username, data, wrapKey);
+		await this.#openWithPassword(username, data, wrapKey);
 	}
 
 	/** Zapomenuté heslo, první krok: kód otevře klíč trezoru. Na serveru se nic nezmění. */
@@ -229,13 +241,105 @@ class Session {
 			{ 401: 'Obnova trvala příliš dlouho, začněte znovu' }
 		);
 		deviceToken.clear(username);
-		await this.#open(username, data, wrapped.wrapKey);
+		await this.#open(username, data, rawVaultKey);
+	}
+
+	get prefersPasskey(): boolean {
+		return localStorage.getItem(PASSKEY_KEY) !== null;
+	}
+
+	/** Celé přihlášení jedním dotykem. Uživatele určí klíč, který si člověk vybere. */
+	async loginWithPasskey() {
+		const { ticket, options } = (await api.auth.startPasskeyLogin({})).data;
+		const { id, credential, wrapKey } = await usePasskey(options as never);
+		if (!wrapKey) {
+			throw new AppError('Tento klíč nebo prohlížeč trezor otevřít neumí. Zadejte hlavní heslo.');
+		}
+		const { data } = await explain(
+			api.auth.loginWithPasskey({
+				ticket,
+				credential,
+				device_name: deviceName(navigator.userAgent)
+			}),
+			{
+				401: 'Tento klíč k žádnému účtu nepatří. Možná byl odebrán v nastavení.',
+				409: 'Tento klíč slouží jen jako druhý krok. Zadejte hlavní heslo.'
+			}
+		);
+		const { username } = data.user;
+		const rawVaultKey = await open(
+			wrapKey,
+			data.passkey_vault_key!,
+			passkeyContext(username, id)
+		).catch(() => {
+			throw new AppError(
+				'Klíč trezor neotevřel. Zadejte hlavní heslo, klíč v nastavení odeberte a přidejte znovu.'
+			);
+		});
+		await this.#open(username, data, rawVaultKey);
+		localStorage.setItem(PASSKEY_KEY, '1');
+	}
+
+	/** Heslo už je ověřené a klíč nahradí kód z telefonu. */
+	async confirmWithPasskey({ username, ticket, wrapKey }: PendingLogin, remember: boolean) {
+		const started = await explain(api.auth.startPasskeyLogin({ login_ticket: ticket }), {
+			401: LOGIN_EXPIRED
+		});
+		const { credential } = await usePasskey(started.data.options as never);
+		const { data } = await explain(
+			api.auth.loginWithPasskey({
+				ticket: started.data.ticket,
+				login_ticket: ticket,
+				credential,
+				remember,
+				device_name: deviceName(navigator.userAgent)
+			}),
+			{ 401: 'Přístupový klíč nesouhlasí' }
+		);
+		if (data.device_token) deviceToken.save(username, data.device_token, remember);
+		await this.#openWithPassword(username, data, wrapKey);
+	}
+
+	async createPasskey(password: string): Promise<PasskeyDraft> {
+		const { username, authKey, rawVaultKey } = await this.#confirm(password);
+		const { ticket, options } = (await api.users.startAddingPasskey({ auth_key: authKey })).data;
+		const { id, credential } = await createPasskey(options as never);
+		let wrapped_vault_key: string | null = null;
+		return {
+			test: async () => {
+				const { wrapKey } = await usePasskey({
+					// Tady nejde o přihlášení, odpověď se nikam neposílá
+					challenge: toBase64Url(randomBytes(32)),
+					rpId: (options.rp as { id: string }).id,
+					allowCredentials: [{ id, type: 'public-key' }]
+				});
+				wrapped_vault_key =
+					wrapKey && (await seal(wrapKey, rawVaultKey, passkeyContext(username, id)));
+				return wrapped_vault_key !== null;
+			},
+			save: async (name) => {
+				const { data } = await explain(
+					api.users.addPasskey({ ticket, credential, name, wrapped_vault_key }),
+					{ 401: 'Přidání trvalo příliš dlouho, začněte znovu' }
+				);
+				this.countPasskeys((this.user?.passkey_count ?? 0) + 1);
+				return data;
+			}
+		};
+	}
+
+	countPasskeys(passkey_count: number) {
+		if (this.user) this.user = { ...this.user, passkey_count };
+	}
+
+	async #openWithPassword(username: string, response: ApiSession, wrapKey: CryptoKey) {
+		const wrapped = response.keys.wrapped_vault_key;
+		await this.#open(username, response, await open(wrapKey, wrapped, ['vault-key', username]));
 	}
 
 	/** Společný konec každého přihlášení. */
-	async #open(username: string, response: ApiSession, wrapKey: CryptoKey) {
+	async #open(username: string, response: ApiSession, rawVaultKey: Bytes) {
 		const { keys, user } = response;
-		const rawVaultKey = await open(wrapKey, keys.wrapped_vault_key, ['vault-key', username]);
 		const vaultKey = await importKey(rawVaultKey);
 		const stored = await openJson<StoredIdentity>(vaultKey, keys.encrypted_private_keys, [
 			'identity',
@@ -435,6 +539,9 @@ async function explain<T>(request: Promise<T>, messages: Record<number, string>)
 		throw error;
 	}
 }
+
+const passkeyContext = (username: string, id: string) =>
+	['vault-key', 'passkey', username, id] as const;
 
 const recoveryContext = (username: string) => ['vault-key', 'recovery', username] as const;
 

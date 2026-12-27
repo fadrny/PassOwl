@@ -24,7 +24,7 @@ def get_kdf_params(
     request: Request, username: schemas.LookupUsername, db: Session = Depends(database.get_db)
 ):
     """What the browser needs to derive keys from the master password."""
-    throttle.hit(db, throttle.SALTS_PER_IP, throttle.client_ip(request))
+    throttle.hit(db, throttle.logins_per_ip("salt"), throttle.client_ip(request))
     user = find_user(db, username)
     if user:
         return schemas.KdfParams(kdf_salt=user.kdf_salt, kdf_iterations=user.kdf_iterations)
@@ -46,22 +46,22 @@ def register(request: Request, data: schemas.UserCreate, db: Session = Depends(d
     return user
 
 
-def _wrong_credentials(detail: str) -> HTTPException:
+def wrong_credentials(detail: str) -> HTTPException:
     return HTTPException(status.HTTP_401_UNAUTHORIZED, detail, headers={"WWW-Authenticate": "Bearer"})
 
 
-def _session(db: Session, user: database.User, device_token: str | None = None) -> schemas.Session:
+def finish_login(db: Session, user: database.User, **secrets: str) -> schemas.Session:
     """The only place that ends a login and hands out the wrapped keys."""
     audit.record(db, user.id, "LOGIN_SUCCESS", "user", user.id)
     db.commit()
-    return schemas.Session(**auth.create_token(user).model_dump(), user=user, keys=user, device_token=device_token)
+    return schemas.Session(**auth.create_token(user).model_dump(), user=user, keys=user, **secrets)
 
 
 @router.post("/login", response_model=schemas.Session | schemas.SecondStep)
 def login(request: Request, data: schemas.UserLogin, db: Session = Depends(database.get_db)):
     """With two-factor login on, a new device gets only a ticket for the second step."""
     ip = throttle.client_ip(request)
-    throttle.hit(db, throttle.LOGIN_PER_IP, ip)
+    throttle.hit(db, throttle.logins_per_ip("password"), ip)
     throttle.hit(db, throttle.LOGIN_PER_USER_AND_IP, data.username, ip)
 
     user = find_user(db, data.username)
@@ -69,15 +69,15 @@ def login(request: Request, data: schemas.UserLogin, db: Session = Depends(datab
         # The typed name is not stored, people sometimes type their password there
         audit.record(db, user.id if user else None, "LOGIN_FAILED", "user")
         db.commit()
-        raise _wrong_credentials("Incorrect username or password")
+        raise wrong_credentials("Incorrect username or password")
 
     throttle.clear(db, throttle.LOGIN_PER_USER_AND_IP, data.username, ip)
     if user.two_factor and not two_factor.is_trusted(db, user, data.device_token):
         ticket = two_factor.create_ticket(db, two_factor.LOGIN, user)
         audit.record(db, user.id, "SECOND_STEP_REQUIRED", "user", user.id)
         db.commit()
-        return schemas.SecondStep(ticket=ticket)
-    return _session(db, user)
+        return schemas.SecondStep(ticket=ticket, has_passkey=bool(user.passkeys))
+    return finish_login(db, user)
 
 
 def _second_step_failed(db: Session, user: database.User) -> HTTPException:
@@ -98,7 +98,7 @@ def login_with_code(data: schemas.CodeLogin, db: Session = Depends(database.get_
         raise _second_step_failed(db, user)
     two_factor.consume_ticket(db, two_factor.LOGIN, data.ticket)
     device_token = two_factor.trust_device(db, user, data.device_name, data.remember)
-    session = _session(db, user, device_token)
+    session = finish_login(db, user, device_token=device_token)
     throttle.clear(db, throttle.SECOND_STEP_PER_USER, user.id)
     return session
 
@@ -116,21 +116,21 @@ def login_with_recovery_code(data: schemas.RecoveryLogin, db: Session = Depends(
     user.recovery_hash = user.recovery_wrapped_vault_key = user.recovery_created_at = None
     two_factor.forget_devices(db, user)
     audit.record(db, user.id, "RECOVERY_CODE_USED", "user", user.id)
-    return _session(db, user)
+    return finish_login(db, user)
 
 
 @router.post("/recovery", response_model=schemas.RecoveryStarted)
 def start_recovery(request: Request, data: schemas.RecoveryStart, db: Session = Depends(database.get_db)):
     """Forgotten master password: the right code returns the vault key it opens."""
     ip = throttle.client_ip(request)
-    throttle.hit(db, throttle.LOGIN_PER_IP, ip)
+    throttle.hit(db, throttle.logins_per_ip("password"), ip)
     throttle.hit(db, throttle.RECOVERY_PER_USER_AND_IP, data.username, ip)
     user = find_user(db, data.username)
     if not auth.verify_hash(user.recovery_hash if user else None, data.recovery_key):
         audit.record(db, user.id if user else None, "RECOVERY_FAILED", "user")
         db.commit()
         # The same answer for an unknown user, no code set and a wrong code
-        raise _wrong_credentials("Incorrect username or recovery code")
+        raise wrong_credentials("Incorrect username or recovery code")
     ticket = two_factor.create_ticket(db, two_factor.RECOVERY, user)
     audit.record(db, user.id, "RECOVERY_STARTED", "user", user.id)
     db.commit()
@@ -150,7 +150,7 @@ def finish_recovery(data: schemas.RecoveryFinish, db: Session = Depends(database
     set_recovery(user, data)
     two_factor.forget_devices(db, user)
     audit.record(db, user.id, "RECOVERY_COMPLETED", "user", user.id)
-    return _session(db, user)
+    return finish_login(db, user)
 
 
 @router.post("/renew", response_model=schemas.Token)

@@ -35,6 +35,8 @@ export interface Account {
 	two_factor: boolean;
 	/** Recovery Created At */
 	recovery_created_at: string | null;
+	/** Passkey Count */
+	passkey_count: number;
 }
 
 /** Activity */
@@ -354,6 +356,85 @@ export interface NoteUpdate {
 	version: number;
 }
 
+/** Passkey */
+export interface Passkey {
+	/** Id */
+	id: number;
+	/** Name */
+	name: string;
+	/** Opens Vault */
+	opens_vault: boolean;
+	/**
+	 * Created At
+	 * @format date-time
+	 */
+	created_at: string;
+	/** Last Used At */
+	last_used_at: string | null;
+}
+
+/** PasskeyCreate */
+export interface PasskeyCreate {
+	/**
+	 * Ticket
+	 * @minLength 20
+	 * @maxLength 100
+	 */
+	ticket: string;
+	/** Credential */
+	credential: Record<string, any>;
+	/**
+	 * Name
+	 * @minLength 1
+	 * @maxLength 100
+	 */
+	name: string;
+	/** Wrapped Vault Key */
+	wrapped_vault_key?: string | null;
+}
+
+/** PasskeyLogin */
+export interface PasskeyLogin {
+	/**
+	 * Ticket
+	 * @minLength 20
+	 * @maxLength 100
+	 */
+	ticket: string;
+	/** Credential */
+	credential: Record<string, any>;
+	/** Login Ticket */
+	login_ticket?: string | null;
+	/**
+	 * Device Name
+	 * @minLength 1
+	 * @maxLength 100
+	 */
+	device_name: string;
+	/**
+	 * Remember
+	 * @default false
+	 */
+	remember?: boolean;
+}
+
+/** PasskeyLoginStart */
+export interface PasskeyLoginStart {
+	/** Login Ticket */
+	login_ticket?: string | null;
+}
+
+/**
+ * PasskeyOptions
+ * What the browser passes to WebAuthn, and the ticket to send back with the answer.
+ */
+export interface PasskeyOptions {
+	/** Ticket */
+	ticket: string;
+	/** Options */
+	options: Record<string, any>;
+}
+
 /** PasswordChange */
 export interface PasswordChange {
 	/**
@@ -547,11 +628,13 @@ export interface Role {
 
 /**
  * SecondStep
- * The password was right, the login continues with a code.
+ * The password was right, the login continues with a code or a passkey.
  */
 export interface SecondStep {
 	/** Ticket */
 	ticket: string;
+	/** Has Passkey */
+	has_passkey: boolean;
 }
 
 /** SentShare */
@@ -588,6 +671,8 @@ export interface Session {
 	keys: UserKeys;
 	/** Device Token */
 	device_token?: string | null;
+	/** Passkey Vault Key */
+	passkey_vault_key?: string | null;
 }
 
 /** ShareCreate */
@@ -1251,6 +1336,42 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 				method: 'POST',
 				secure: true,
 				...params
+			}),
+
+		/**
+		 * @description With a login ticket the passkey is the second step after the password, without one it is the whole login.
+		 *
+		 * @tags passkeys
+		 * @name StartPasskeyLogin
+		 * @summary Start Passkey Login
+		 * @request POST:/auth/login/passkey/options
+		 */
+		startPasskeyLogin: (data: PasskeyLoginStart, params: RequestParams = {}) =>
+			this.request<PasskeyOptions, HTTPValidationError>({
+				path: `/auth/login/passkey/options`,
+				method: 'POST',
+				body: data,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags passkeys
+		 * @name LoginWithPasskey
+		 * @summary Login With Passkey
+		 * @request POST:/auth/login/passkey
+		 */
+		loginWithPasskey: (data: PasskeyLogin, params: RequestParams = {}) =>
+			this.request<Session, HTTPValidationError>({
+				path: `/auth/login/passkey`,
+				method: 'POST',
+				body: data,
+				type: ContentType.Json,
+				format: 'json',
+				...params
 			})
 	};
 	users = {
@@ -1527,6 +1648,81 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 				method: 'GET',
 				secure: true,
 				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags passkeys
+		 * @name ListPasskeys
+		 * @summary List Passkeys
+		 * @request GET:/users/me/passkeys
+		 * @secure
+		 */
+		listPasskeys: (params: RequestParams = {}) =>
+			this.request<Passkey[], any>({
+				path: `/users/me/passkeys`,
+				method: 'GET',
+				secure: true,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description The password was confirmed when the ticket was issued.
+		 *
+		 * @tags passkeys
+		 * @name AddPasskey
+		 * @summary Add Passkey
+		 * @request POST:/users/me/passkeys
+		 * @secure
+		 */
+		addPasskey: (data: PasskeyCreate, params: RequestParams = {}) =>
+			this.request<Passkey, HTTPValidationError>({
+				path: `/users/me/passkeys`,
+				method: 'POST',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags passkeys
+		 * @name StartAddingPasskey
+		 * @summary Start Adding Passkey
+		 * @request POST:/users/me/passkeys/options
+		 * @secure
+		 */
+		startAddingPasskey: (data: PasswordConfirmation, params: RequestParams = {}) =>
+			this.request<PasskeyOptions, HTTPValidationError>({
+				path: `/users/me/passkeys/options`,
+				method: 'POST',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags passkeys
+		 * @name RemovePasskey
+		 * @summary Remove Passkey
+		 * @request DELETE:/users/me/passkeys/{passkey_id}
+		 * @secure
+		 */
+		removePasskey: (passkeyId: number, params: RequestParams = {}) =>
+			this.request<void, HTTPValidationError>({
+				path: `/users/me/passkeys/${passkeyId}`,
+				method: 'DELETE',
+				secure: true,
 				...params
 			})
 	};

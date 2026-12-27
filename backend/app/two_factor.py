@@ -28,10 +28,14 @@ logger = logging.getLogger("uvicorn.error")
 
 LOGIN = "login"
 RECOVERY = "recovery"
+PASSKEY_ADD = "passkey-add"
+PASSKEY_LOGIN = "passkey-login"
 TICKET_LIFETIMES = {
     LOGIN: timedelta(minutes=5),
     # Long enough to choose a new master password and write down a new code
     RECOVERY: timedelta(minutes=30),
+    PASSKEY_ADD: timedelta(minutes=5),
+    PASSKEY_LOGIN: timedelta(minutes=5),
 }
 
 TOTP_PERIOD = 30

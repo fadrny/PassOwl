@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import PasskeyButton from './PasskeyButton.svelte';
 	import SecondStep from './SecondStep.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
@@ -84,4 +85,9 @@
 			{loading ? 'Přihlašování...' : 'Přihlásit se'}
 		</Button>
 	</form>
+	{#if !registered}
+		<div class="mt-3">
+			<PasskeyButton onUse={() => session.loginWithPasskey().then(() => goto('/dashboard'))} />
+		</div>
+	{/if}
 {/if}

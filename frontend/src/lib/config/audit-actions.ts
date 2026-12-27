@@ -12,6 +12,8 @@ const ACTIONS: Record<string, [label: string, tone: Tone]> = {
 	TWO_FACTOR_ENABLED: ['Zapnutí druhého kroku', 'ok'],
 	TWO_FACTOR_DISABLED: ['Vypnutí druhého kroku', 'warning'],
 	DEVICE_REMOVED: ['Odebrání zařízení', 'neutral'],
+	PASSKEY_ADDED: ['Nový přístupový klíč', 'ok'],
+	PASSKEY_REMOVED: ['Odebrání přístupového klíče', 'warning'],
 	RECOVERY_CODE_CREATED: ['Nový záchranný kód', 'ok'],
 	RECOVERY_FAILED: ['Neplatný záchranný kód', 'warning'],
 	RECOVERY_STARTED: ['Zahájení obnovy záchranným kódem', 'warning'],

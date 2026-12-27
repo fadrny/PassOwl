@@ -63,6 +63,12 @@
 				href: '/dashboard/settings/security'
 			},
 			{
+				done: Boolean(session.user?.passkey_count),
+				title: 'Odemykejte otiskem nebo obličejem',
+				text: 'Přidejte si přístupový klíč a hlavní heslo zadávejte jen výjimečně.',
+				href: '/dashboard/settings/security'
+			},
+			{
 				done: Boolean(session.user?.two_factor),
 				title: 'Zapněte ověření druhým krokem',
 				text: 'Uhodnuté heslo pak samo k přihlášení nestačí.',
