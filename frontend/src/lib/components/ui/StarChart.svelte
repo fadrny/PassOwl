@@ -9,8 +9,6 @@
 	const label = $derived(
 		`Hvězdná mapa trezoru: ${entries.length} ${plural(entries.length, 'heslo', 'hesla', 'hesel')}. Zlaté hvězdy jsou oblíbená, souhvězdí spojují kategorie.`
 	);
-	/** Pár hvězd na prázdné obloze by bylo sotva vidět, stovky by se slily. */
-	const size = $derived(Math.max(1, 2.2 - chart.stars.length / 25));
 	/** Stupnice po obvodu, střídavě plná a prázdná jako u Dürera. */
 	const SCALE = (2 * Math.PI * 92.5) / 72;
 	const HOURS = Array.from({ length: 12 }, (_, hour) => (hour * Math.PI) / 6);
@@ -37,7 +35,7 @@
 		{/each}
 	</g>
 	{#each chart.stars as { key, x, y, favorite } (key)}
-		<g transform="translate({x} {y}) scale({size})">
+		<g transform="translate({x} {y}) scale({chart.scale})">
 			{#if favorite}
 				<path
 					class="fill-gold"
@@ -56,15 +54,9 @@
 		</g>
 	{/each}
 	<g class="font-display" font-size="9" font-weight="600" fill="currentColor" text-anchor="middle">
-		{#each chart.constellations as { name, stars }, index (index)}
-			<text
-				x={Math.max(-55, Math.min(55, stars[0].x))}
-				y={Math.max(-78, stars[0].y - 7 * size)}
-				stroke="var(--night)"
-				stroke-width="2.5"
-				paint-order="stroke"
-			>
-				{name.length > 18 ? `${name.slice(0, 17)}…` : name}
+		{#each chart.constellations as { name, label: { x, y } }, index (index)}
+			<text {x} {y} stroke="var(--night)" stroke-width="2.5" paint-order="stroke">
+				{name}
 			</text>
 		{/each}
 	</g>

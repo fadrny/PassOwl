@@ -11,10 +11,44 @@ const entry = (key: string, category?: string, favorite = false) =>
 	}) as Entry;
 
 describe('star chart', () => {
+	const find = (entries: Entry[], key: string) =>
+		chartStars(entries).stars.find((star) => star.key === key);
+
 	it('keeps a star in the same place while other passwords come and go', () => {
-		const alone = chartStars([entry('a')]).stars[0];
-		const among = chartStars([entry('c'), entry('b', 'x', true), entry('a')]).stars[2];
-		expect(among).toMatchObject({ x: alone.x, y: alone.y });
+		const alone = find([entry('a')], 'a');
+		expect(find([entry('c'), entry('b', 'x', true), entry('a')], 'a')).toEqual(alone);
+	});
+
+	it('does not depend on the order of the list', () => {
+		const list = Array.from({ length: 20 }, (_, i) => entry(`own:${i}`, i % 2 ? 'x' : undefined));
+		expect(chartStars([...list].reverse())).toEqual(chartStars(list));
+	});
+
+	it('leaves room around stars and names, whatever the vault', () => {
+		let covered = 0;
+		for (let vault = 0; vault < 200; vault++) {
+			const { stars, constellations, scale } = chartStars(
+				Array.from({ length: 17 }, (_, i) =>
+					entry(`${vault}:${i}`, i < 12 ? ['Práce', 'Nákupy', 'Rodina'][i % 3] : undefined)
+				)
+			);
+			stars.forEach((a, i) =>
+				stars.slice(i + 1).forEach((b) => {
+					expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(7);
+				})
+			);
+			for (const { name, label } of constellations) {
+				const half = name.length * 1.95;
+				expect(Math.hypot(Math.abs(label.x) + half, label.y)).toBeLessThan(90);
+				covered += stars.filter(
+					({ x, y }) =>
+						Math.abs(x - label.x) < half + 3 * scale &&
+						y > label.y - 6.5 - 3 * scale &&
+						y < label.y + 3 * scale
+				).length;
+			}
+		}
+		expect(covered).toBe(0);
 	});
 
 	it('spreads stars over the chart and never over its edge', () => {
@@ -59,6 +93,6 @@ describe('star chart', () => {
 	});
 
 	it('draws an empty sky for an empty vault', () => {
-		expect(chartStars([])).toEqual({ stars: [], constellations: [] });
+		expect(chartStars([])).toMatchObject({ stars: [], constellations: [] });
 	});
 });
