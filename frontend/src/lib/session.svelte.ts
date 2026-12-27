@@ -86,13 +86,14 @@ class Session {
 	status = $state<'anonymous' | 'locked' | 'unlocked'>('anonymous');
 	username = $state('');
 	user = $state.raw<Account | null>(null);
+	/** Profilový obrázek jako adresa data:. Vidí ho jen jeho majitel. */
+	avatar = $state.raw('');
 	/** Záchranný kód připravený hned po registraci, aby se heslo nemuselo zadávat znovu. */
 	recoveryDraft = $state.raw<RecoveryDraft | null>(null);
 	/** Sekundy do zamčení kvůli nečinnosti, 0 mimo poslední minutu. */
 	secondsToLock = $state(0);
 
 	#keys: Keys | null = null;
-	#token = '';
 	#tokenExpires = 0;
 	#lastActivity = 0;
 	#renewing = false;
@@ -111,10 +112,6 @@ class Session {
 
 	get isAdmin(): boolean {
 		return this.user?.roles?.some((role) => role.name === 'admin') ?? false;
-	}
-
-	get authorization(): string {
-		return `Bearer ${this.#token}`;
 	}
 
 	get keys(): Keys {
@@ -359,6 +356,7 @@ class Session {
 		sessionStorage.setItem(USERNAME_KEY, username);
 		this.status = 'unlocked';
 		this.#startWatching();
+		void this.#loadAvatar(this.#keys);
 	}
 
 	async #passwordKeys(username: string, password: string) {
@@ -424,13 +422,6 @@ class Session {
 	async deleteAccount(password: string) {
 		// Heslo se ověří dřív, než se cokoli smaže
 		const { username, authKey } = await this.#confirm(password);
-		if (this.user?.avatar_url) {
-			const response = await fetch('/api/upload-avatar', {
-				method: 'DELETE',
-				headers: { Authorization: this.authorization }
-			});
-			if (!response.ok) throw new AppError('Nepodařilo se smazat obrázek, účet zůstal zachován');
-		}
 		await api.users.deleteAccount({ auth_key: authKey });
 		deviceToken.clear(username);
 		this.logout();
@@ -456,12 +447,30 @@ class Session {
 		this.status = 'anonymous';
 	}
 
-	setAvatar(url: string) {
-		if (this.user) this.user = { ...this.user, avatar_url: url };
+	/** Bez obrázku se obejít dá, proto na něj odemčení nečeká a chyba se nehlásí. */
+	async #loadAvatar(keys: Keys) {
+		try {
+			const { avatar } = (await api.users.getAvatar()).data;
+			if (!avatar) return;
+			const url = await openJson<string>(keys.vaultKey, avatar, ['avatar', keys.identity.username]);
+			if (this.isCurrent(keys)) this.avatar = url;
+		} catch {
+			// Zůstane iniciála
+		}
+	}
+
+	async setAvatar(url: string) {
+		const keys = this.keys;
+		if (url) {
+			const context = ['avatar', keys.identity.username] as const;
+			await api.users.updateAvatar({ avatar: await sealJson(keys.vaultKey, url, context) });
+		} else {
+			await api.users.deleteAvatar();
+		}
+		if (this.isCurrent(keys)) this.avatar = url;
 	}
 
 	#setToken(token: Token) {
-		this.#token = token.access_token;
 		this.#tokenExpires = Date.now() + token.expires_in * 1000;
 		api.setSecurityData(token.access_token);
 	}
@@ -472,9 +481,9 @@ class Session {
 		document.removeEventListener('visibilitychange', this.#tick);
 		window.removeEventListener('pageshow', this.#tick);
 		this.#keys = null;
-		this.#token = '';
 		api.setSecurityData(null);
 		this.user = null;
+		this.avatar = '';
 		this.recoveryDraft = null;
 		this.secondsToLock = 0;
 		for (const listener of this.#lockListeners) listener();

@@ -160,12 +160,17 @@ def test_oversized_bodies_are_refused(alice):
     assert alice.post("/credentials", content=chunked).status_code == 413
 
 
-def test_only_our_own_avatar_file_is_accepted(alice, bob):
-    base = "https://res.cloudinary.com/demo/image/upload/v1/passowl/avatars"
-    good = f"{base}/avatar_{alice.id}.webp"
-    bad = ["https://evil.example/a.webp", f"{base}/avatar_{bob.id}.webp", f"{good}?x=1", good.replace("demo", "evil")]
-    assert [alice.put("/users/me/avatar", json={"avatar_url": url}).status_code for url in bad] == [400] * 4
-    assert alice.put("/users/me/avatar", json={"avatar_url": good}).json()["avatar_url"] == good
+def test_avatar_is_encrypted_and_private(alice, bob):
+    assert alice.get("/users/me/avatar").json() == {"avatar": None}
+    for plain in ("data:image/jpeg;base64,/9j/4AAQ", "https://evil.example/a.webp", envelope(size=200_000)):
+        assert alice.put("/users/me/avatar", json={"avatar": plain}).status_code == 422
+    picture = envelope("picture", 100_000)
+    assert alice.put("/users/me/avatar", json={"avatar": picture}).status_code == 204
+    assert alice.get("/users/me/avatar").json() == {"avatar": picture}
+    assert bob.get("/users/me/avatar").json() == {"avatar": None}
+    assert picture not in bob.get("/users/lookup", params={"username": alice.username}).text
+    assert alice.delete("/users/me/avatar").status_code == 204
+    assert alice.get("/users/me/avatar").json() == {"avatar": None}
 
 
 def test_cors_allows_only_configured_origins(client):

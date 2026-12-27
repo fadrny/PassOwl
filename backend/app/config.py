@@ -28,7 +28,6 @@ class Settings(BaseSettings):
     # From one address. Raise them when a whole class or office shares one.
     registrations_per_hour: Annotated[int, Field(ge=1)] = 10
     logins_per_quarter_hour: Annotated[int, Field(ge=10)] = 60
-    cloudinary_cloud_name: Optional[str] = None
     # Render sets RENDER=true and sits behind Cloudflare, which overwrites this header.
     client_ip_header: Optional[str] = "CF-Connecting-IP" if os.getenv("RENDER") else None
 
@@ -59,7 +58,7 @@ class Settings(BaseSettings):
             raise ValueError("PASSKEY_RP_ID must be the host of the first ALLOWED_ORIGINS, or its parent domain")
         return self
 
-    @field_validator("cloudinary_cloud_name", "client_ip_header")
+    @field_validator("client_ip_header")
     @classmethod
     def _blank_is_unset(cls, value: Optional[str]) -> Optional[str]:
         return value or None

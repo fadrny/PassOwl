@@ -92,7 +92,8 @@ class User(Base):
     contacts_version: Mapped[int] = mapped_column(server_default="1")
     # Raising it invalidates every token issued before
     token_version: Mapped[int] = mapped_column(server_default="0")
-    avatar_url: Mapped[str | None]
+    # Encrypted. Loaded only when asked for, every request reads the rest of this row
+    avatar: Mapped[str | None] = mapped_column(deferred=True)
     # Argon2id of a key derived from the recovery code, and the vault key wrapped by another one
     recovery_hash: Mapped[str | None]
     recovery_wrapped_vault_key: Mapped[str | None]

@@ -254,5 +254,13 @@ CREATE INDEX ix_passkeys_user_id ON passkeys (user_id);
 
 UPDATE alembic_version SET version_num='0004' WHERE alembic_version.version_num = '0003';
 
+-- Running upgrade 0004 -> 0005
+
+ALTER TABLE users ADD COLUMN avatar TEXT;
+
+ALTER TABLE users DROP COLUMN avatar_url;
+
+UPDATE alembic_version SET version_num='0005' WHERE alembic_version.version_num = '0004';
+
 COMMIT;
 

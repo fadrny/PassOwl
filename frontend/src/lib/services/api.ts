@@ -19,8 +19,6 @@ export interface Account {
 	id: number;
 	/** Username */
 	username: string;
-	/** Avatar Url */
-	avatar_url?: string | null;
 	/**
 	 * Created At
 	 * @format date-time
@@ -73,13 +71,20 @@ export interface AuditLog {
 	created_at: string;
 }
 
+/** Avatar */
+export interface Avatar {
+	/** Avatar */
+	avatar: string | null;
+}
+
 /** AvatarUpdate */
 export interface AvatarUpdate {
 	/**
-	 * Avatar Url
-	 * @maxLength 512
+	 * Avatar
+	 * @maxLength 200000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
 	 */
-	avatar_url: string;
+	avatar: string;
 }
 
 /** CategoryCreate */
@@ -798,8 +803,6 @@ export interface User {
 	id: number;
 	/** Username */
 	username: string;
-	/** Avatar Url */
-	avatar_url?: string | null;
 	/**
 	 * Created At
 	 * @format date-time
@@ -1436,19 +1439,53 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * No description
 		 *
 		 * @tags users
+		 * @name GetAvatar
+		 * @summary Get Avatar
+		 * @request GET:/users/me/avatar
+		 * @secure
+		 */
+		getAvatar: (params: RequestParams = {}) =>
+			this.request<Avatar, any>({
+				path: `/users/me/avatar`,
+				method: 'GET',
+				secure: true,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags users
 		 * @name UpdateAvatar
 		 * @summary Update Avatar
 		 * @request PUT:/users/me/avatar
 		 * @secure
 		 */
 		updateAvatar: (data: AvatarUpdate, params: RequestParams = {}) =>
-			this.request<Account, HTTPValidationError>({
+			this.request<void, HTTPValidationError>({
 				path: `/users/me/avatar`,
 				method: 'PUT',
 				body: data,
 				secure: true,
 				type: ContentType.Json,
-				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags users
+		 * @name DeleteAvatar
+		 * @summary Delete Avatar
+		 * @request DELETE:/users/me/avatar
+		 * @secure
+		 */
+		deleteAvatar: (params: RequestParams = {}) =>
+			this.request<void, any>({
+				path: `/users/me/avatar`,
+				method: 'DELETE',
+				secure: true,
 				...params
 			}),
 
