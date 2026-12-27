@@ -1,24 +1,8 @@
 <script lang="ts">
-	import type { DecryptedNote } from '#lib/services/notes-manager.ts';
+	import { formatDate } from '#lib/utils/format.ts';
+	import type { Note } from '#lib/vault.svelte.ts';
 
-	interface Props {
-		note: DecryptedNote;
-		onEdit?: (note: DecryptedNote) => void;
-	}
-
-	let { note, onEdit }: Props = $props();
-
-	function handleEdit() {
-		onEdit?.(note);
-	}
-
-	function formatDate(dateString: string): string {
-		return new Date(dateString).toLocaleDateString('cs-CZ', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
+	let { note, onEdit }: { note: Note; onEdit: (note: Note) => void } = $props();
 
 	// Zkrácení obsahu pro náhled
 	const truncateContent = (content: string, maxLength: number = 150): string => {
@@ -49,11 +33,11 @@
 		class="flex items-center justify-between border-t border-gray-100 pt-2 text-xs text-gray-500"
 	>
 		<span class="font-medium">
-			{formatDate(note.created_at)}
+			{formatDate(note.createdAt)}
 		</span>
 
 		<button
-			onclick={handleEdit}
+			onclick={() => onEdit(note)}
 			class="group flex items-center rounded-md p-1.5 transition-colors duration-150 hover:bg-gray-100"
 			title="Upravit poznámku"
 			aria-label="Upravit poznámku"

@@ -1,11 +1,19 @@
 <script lang="ts">
-	import { AuthStore, authUser } from '#lib/stores/auth.ts';
+	import { session } from '#lib/session.svelte.ts';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import Avatar from '../ui/Avatar.svelte';
 	import AvatarUploadModal from '../modals/AvatarUploadModal.svelte';
 	import MdHighlightOff from 'svelte-icons/md/MdHighlightOff.svelte';
 	import MdPhotoFilter from 'svelte-icons/md/MdPhotoFilter.svelte';
+	import MdLock from 'svelte-icons/md/MdLock.svelte';
 	import MdDescription from 'svelte-icons/md/MdDescription.svelte';
+
+	const LINKS = [
+		{ href: '/dashboard/passwords', label: 'Hesla' },
+		{ href: '/dashboard/notes', label: 'Poznámky' },
+		{ href: '/dashboard/categories', label: 'Kategorie' }
+	];
 
 	let showDropdown = $state(false);
 	let showAvatarModal = $state(false);
@@ -14,8 +22,8 @@
 		event.preventDefault();
 		event.stopPropagation();
 		showDropdown = false;
-		AuthStore.logout();
-		goto('/', { replaceState: true });
+		session.logout();
+		goto('/', { replace: true });
 	}
 
 	function toggleDropdown(event: Event) {
@@ -70,11 +78,11 @@
 		<div class="flex h-16 justify-between">
 			<div class="flex items-center">
 				<a href="/dashboard">
-					<h1 class="text-xl font-semibold">🦉 PassOwl Dashboard</h1>
+					<span class="text-xl font-semibold">🦉 PassOwl</span>
 				</a>
 			</div>
 			<div class="flex items-center space-x-4">
-				<span class="text-gray-700">Vítejte, {$authUser.username}</span>
+				<span class="hidden text-gray-700 sm:inline">{session.username}</span>
 
 				<!-- Avatar dropdown -->
 				<div class="avatar-dropdown relative">
@@ -85,7 +93,7 @@
 						aria-haspopup="true"
 						aria-label="Nabídka účtu"
 					>
-						<Avatar username={$authUser.username} url={$authUser.avatarUrl} />
+						<Avatar username={session.username} url={session.user?.avatar_url} />
 					</button>
 
 					{#if showDropdown}
@@ -99,7 +107,7 @@
 								<div class="icon-profile"><MdPhotoFilter /></div>
 								Změnit obrázek
 							</button>
-							{#if $authUser.isAdmin}
+							{#if session.isAdmin}
 								<button
 									onclick={handleGoToLogs}
 									class="flex w-full items-center px-4 py-2 text-sm text-red-700 transition-colors duration-150 hover:bg-red-50"
@@ -108,6 +116,13 @@
 									Logy
 								</button>
 							{/if}
+							<button
+								onclick={() => session.lock()}
+								class="flex w-full items-center px-4 py-2 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-100"
+							>
+								<div class="icon-profile"><MdLock /></div>
+								Zamknout
+							</button>
 							<button
 								onclick={handleLogout}
 								class="flex w-full items-center px-4 py-2 text-sm text-red-700 transition-colors duration-150 hover:bg-red-50"
@@ -119,6 +134,20 @@
 					{/if}
 				</div>
 			</div>
+		</div>
+		<div class="-mb-px flex gap-6 overflow-x-auto">
+			{#each LINKS as { href, label } (href)}
+				{const active = $derived(page.url.pathname.startsWith(href))}
+				<a
+					{href}
+					aria-current={active ? 'page' : undefined}
+					class="border-b-2 py-3 text-sm font-medium whitespace-nowrap {active
+						? 'border-indigo-600 text-indigo-600'
+						: 'border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-900'}"
+				>
+					{label}
+				</a>
+			{/each}
 		</div>
 	</div>
 </nav>

@@ -1,51 +1,28 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { browser } from '$app/env';
-	import { AuthService } from '#lib/services/auth.ts';
-	import { AuthStore } from '#lib/stores/auth.ts';
-	import { validateLoginCredentials } from '#lib/utils/validation.ts';
 	import Button from '#lib/components/ui/Button.svelte';
-	import Input from '#lib/components/ui/Input.svelte';
 	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
-	import type { LoginCredentials } from '#lib/types/auth.ts';
+	import Input from '#lib/components/ui/Input.svelte';
+	import PasswordInput from '#lib/components/ui/PasswordInput.svelte';
+	import { session } from '#lib/session.svelte.ts';
+	import { errorMessage } from '#lib/utils/errors.ts';
 
-	interface Props {
-		showSuccessMessage?: boolean;
-	}
+	let { showSuccessMessage = false }: { showSuccessMessage?: boolean } = $props();
 
-	let { showSuccessMessage = false }: Props = $props();
-
-	let credentials: LoginCredentials = $state({ username: '', password: '' });
-	let errors: string[] = $state([]);
+	let username = $state('');
+	let password = $state('');
+	let error = $state('');
 	let loading = $state(false);
 
 	async function handleSubmit() {
-		if (loading || !browser) return;
-
-		const validation = validateLoginCredentials(credentials);
-		if (!validation.isValid) {
-			errors = validation.errors;
-			return;
-		}
-
+		if (loading) return;
 		loading = true;
-		errors = [];
-
+		error = '';
 		try {
-			const result = await AuthService.login(credentials);
-
-			if (result.error) {
-				errors = [result.error.detail];
-				return;
-			}
-
-			const { access_token, encryptionSalt } = result.data!;
-			AuthStore.setAuthData(access_token, credentials.username, encryptionSalt);
-
-			goto('/dashboard');
+			await session.login(username, password);
+			await goto('/dashboard');
 		} catch (err) {
-			console.error('Login error:', err);
-			errors = ['Nastala neočekávaná chyba'];
+			error = errorMessage(err, 'Přihlášení se nezdařilo');
 		} finally {
 			loading = false;
 		}
@@ -79,25 +56,26 @@
 	}}
 >
 	<Input
-		type="text"
 		name="username"
 		id="username"
 		label="Uživatelské jméno"
+		autocomplete="username"
+		autocapitalize="off"
 		required
-		bind:value={credentials.username}
+		bind:value={username}
 	/>
 
-	<Input
-		type="password"
+	<PasswordInput
 		name="password"
 		id="password"
-		label="Heslo"
+		label="Hlavní heslo"
+		autocomplete="current-password"
 		required
-		bind:value={credentials.password}
+		bind:value={password}
 	/>
 
-	{#if errors.length > 0}
-		<ErrorMessage message={errors[0]} />
+	{#if error}
+		<ErrorMessage message={error} />
 	{/if}
 
 	<Button type="submit" variant="primary" size="lg" disabled={loading} {loading}>

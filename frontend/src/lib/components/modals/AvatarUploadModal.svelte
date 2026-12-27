@@ -2,7 +2,8 @@
 	import Modal from './Modal.svelte';
 	import Button from '../ui/Button.svelte';
 	import ErrorMessage from '../ui/ErrorMessage.svelte';
-	import { AuthStore } from '#lib/stores/auth.ts';
+	import { session } from '#lib/session.svelte.ts';
+	import { errorMessage } from '#lib/utils/errors.ts';
 	import { api } from '#lib/services/api-client.ts';
 	import { AVATAR_TYPES, MAX_AVATAR_BYTES } from '#lib/utils/image.ts';
 
@@ -69,7 +70,7 @@
 
 			const uploadResponse = await fetch('/api/upload-avatar', {
 				method: 'POST',
-				headers: { Authorization: `Bearer ${AuthStore.getAccessToken()}` },
+				headers: { Authorization: session.authorization },
 				body: formData
 			});
 
@@ -81,23 +82,12 @@
 			}
 
 			// 2. Aktualizace URL v databázi přes FastAPI
-			try {
-				await api.users.updateUserAvatarUsersMeAvatarPut({
-					avatar_url: uploadResult.url
-				});
-
-				// 3. Aktualizace avatar URL v local store
-				AuthStore.updateAvatarUrl(uploadResult.url);
-
-				onAvatarUpdated?.();
-				handleClose();
-			} catch (apiError) {
-				console.error('Chyba při aktualizaci avatar URL v databázi:', apiError);
-				errors = ['Obrázek byl nahrán, ale nepodařilo se aktualizovat profil'];
-			}
-		} catch (err) {
-			console.error('Upload error:', err);
-			errors = ['Nastala neočekávaná chyba při nahrávání'];
+			await api.users.updateAvatar({ avatar_url: uploadResult.url });
+			session.setAvatar(uploadResult.url);
+			onAvatarUpdated?.();
+			handleClose();
+		} catch (error) {
+			errors = [errorMessage(error, 'Obrázek se nepodařilo nahrát')];
 		} finally {
 			loading = false;
 		}

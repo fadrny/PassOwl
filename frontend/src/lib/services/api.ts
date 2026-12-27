@@ -12,20 +12,18 @@
 
 /** AuditLog */
 export interface AuditLog {
-	/** Action */
-	action: string;
-	/** Resource Type */
-	resource_type?: string | null;
-	/** Resource Id */
-	resource_id?: string | null;
-	/** Details */
-	details?: string | null;
 	/** Id */
 	id: number;
 	/** User Id */
 	user_id?: number | null;
 	/** Username */
 	username?: string | null;
+	/** Action */
+	action: string;
+	/** Resource Type */
+	resource_type?: string | null;
+	/** Resource Id */
+	resource_id?: string | null;
 	/**
 	 * Created At
 	 * @format date-time
@@ -33,22 +31,83 @@ export interface AuditLog {
 	created_at: string;
 }
 
+/** AvatarUpdate */
+export interface AvatarUpdate {
+	/**
+	 * Avatar Url
+	 * @maxLength 512
+	 */
+	avatar_url: string;
+}
+
+/** CategoryCreate */
+export interface CategoryCreate {
+	/**
+	 * Id
+	 * @format uuid
+	 */
+	id: string;
+	/**
+	 * Data
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	data: string;
+}
+
+/** CategoryUpdate */
+export interface CategoryUpdate {
+	/**
+	 * Data
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	data: string;
+	/**
+	 * Version
+	 * @min 1
+	 */
+	version: number;
+}
+
+/** Contacts */
+export interface Contacts {
+	/** Contacts */
+	contacts: string;
+	/** Version */
+	version: number;
+}
+
+/** ContactsUpdate */
+export interface ContactsUpdate {
+	/**
+	 * Contacts
+	 * @maxLength 500000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	contacts: string;
+	/**
+	 * Version
+	 * @min 1
+	 */
+	version: number;
+}
+
 /** Credential */
 export interface Credential {
-	/** Title */
-	title: string;
-	/** Url */
-	url?: string | null;
-	/** Username */
-	username: string;
-	/** Encrypted Data */
-	encrypted_data: string;
-	/** Encryption Iv */
-	encryption_iv: string;
-	/** Id */
-	id: number;
-	/** User Id */
-	user_id: number;
+	/**
+	 * Id
+	 * @format uuid
+	 */
+	id: string;
+	/** Meta */
+	meta: string;
+	/** Secret */
+	secret: string;
+	/** Version */
+	version: number;
+	/** Category Ids */
+	category_ids: string[];
 	/**
 	 * Created At
 	 * @format date-time
@@ -59,54 +118,67 @@ export interface Credential {
 	 * @format date-time
 	 */
 	updated_at: string;
-	/**
-	 * Categories
-	 * @default []
-	 */
-	categories?: PasswordCategory[];
 }
 
 /** CredentialCreate */
 export interface CredentialCreate {
-	/** Title */
-	title: string;
-	/** Url */
-	url?: string | null;
-	/** Username */
-	username: string;
-	/** Encrypted Data */
-	encrypted_data: string;
-	/** Encryption Iv */
-	encryption_iv: string;
+	/**
+	 * Id
+	 * @format uuid
+	 */
+	id: string;
+	/**
+	 * Meta
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	meta: string;
+	/**
+	 * Secret
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	secret: string;
 	/**
 	 * Category Ids
+	 * @maxItems 50
 	 * @default []
 	 */
-	category_ids?: number[];
+	category_ids?: string[];
 }
 
-/** CredentialListResponse */
-export interface CredentialListResponse {
-	/** Items */
-	items: Credential[];
-	/** Total */
-	total: number;
-}
-
-/** CredentialUpdate */
+/**
+ * CredentialUpdate
+ * Replaces the whole credential, including every shared copy.
+ */
 export interface CredentialUpdate {
-	/** Title */
-	title?: string | null;
-	/** Url */
-	url?: string | null;
-	/** Username */
-	username?: string | null;
-	/** Encrypted Data */
-	encrypted_data?: string | null;
-	/** Encryption Iv */
-	encryption_iv?: string | null;
-	/** Category Ids */
-	category_ids?: number[] | null;
+	/**
+	 * Version
+	 * @min 1
+	 */
+	version: number;
+	/**
+	 * Meta
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	meta: string;
+	/**
+	 * Secret
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	secret: string;
+	/**
+	 * Category Ids
+	 * @maxItems 50
+	 */
+	category_ids: string[];
+	/**
+	 * Shares
+	 * @maxItems 100
+	 */
+	shares: ShareData[];
 }
 
 /** HTTPValidationError */
@@ -115,16 +187,20 @@ export interface HTTPValidationError {
 	detail?: ValidationError[];
 }
 
-/** PasswordCategory */
-export interface PasswordCategory {
-	/** Name */
-	name: string;
-	/** Color Hex */
-	color_hex?: string | null;
-	/** Id */
-	id: number;
-	/** User Id */
-	user_id: number;
+/**
+ * Item
+ * A note or a category.
+ */
+export interface Item {
+	/**
+	 * Id
+	 * @format uuid
+	 */
+	id: string;
+	/** Data */
+	data: string;
+	/** Version */
+	version: number;
 	/**
 	 * Created At
 	 * @format date-time
@@ -137,180 +213,206 @@ export interface PasswordCategory {
 	updated_at: string;
 }
 
-/** PasswordCategoryCreate */
-export interface PasswordCategoryCreate {
-	/** Name */
-	name: string;
-	/** Color Hex */
-	color_hex?: string | null;
+/** KdfParams */
+export interface KdfParams {
+	/** Kdf Salt */
+	kdf_salt: string;
+	/** Kdf Iterations */
+	kdf_iterations: number;
 }
 
-/** PasswordCategoryUpdate */
-export interface PasswordCategoryUpdate {
-	/** Name */
-	name?: string | null;
-	/** Color Hex */
-	color_hex?: string | null;
-}
-
-/** Role */
-export interface Role {
-	/** Name */
-	name: string;
-	/** Id */
-	id: number;
-}
-
-/** SecureNote */
-export interface SecureNote {
-	/** Encrypted Title */
-	encrypted_title: string;
-	/** Encrypted Content */
-	encrypted_content: string;
-	/** Encryption Iv */
-	encryption_iv: string;
-	/** Id */
-	id: number;
-	/** User Id */
-	user_id: number;
+/** NoteCreate */
+export interface NoteCreate {
 	/**
-	 * Created At
-	 * @format date-time
+	 * Id
+	 * @format uuid
 	 */
-	created_at: string;
+	id: string;
 	/**
-	 * Updated At
-	 * @format date-time
+	 * Data
+	 * @maxLength 1500000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
 	 */
-	updated_at: string;
+	data: string;
 }
 
-/** SecureNoteCreate */
-export interface SecureNoteCreate {
-	/** Encrypted Title */
-	encrypted_title: string;
-	/** Encrypted Content */
-	encrypted_content: string;
-	/** Encryption Iv */
-	encryption_iv: string;
-}
-
-/** SecureNoteListResponse */
-export interface SecureNoteListResponse {
-	/** Items */
-	items: SecureNote[];
-	/** Total */
-	total: number;
-}
-
-/** SecureNoteUpdate */
-export interface SecureNoteUpdate {
-	/** Encrypted Title */
-	encrypted_title?: string | null;
-	/** Encrypted Content */
-	encrypted_content?: string | null;
-	/** Encryption Iv */
-	encryption_iv?: string | null;
-}
-
-/** SharedCredentialCreate */
-export interface SharedCredentialCreate {
-	/** Credential Id */
-	credential_id: number;
-	/** Recipient User Id */
-	recipient_user_id: number;
-	/** Encrypted Sharing Key */
-	encrypted_sharing_key: string;
-	/** Encrypted Shared Data */
-	encrypted_shared_data: string;
-	/** Sharing Iv */
-	sharing_iv: string;
-}
-
-/** SharedCredentialListResponse */
-export interface SharedCredentialListResponse {
-	/** Items */
-	items: SharedCredentialResponse[];
-	/** Total */
-	total: number;
-}
-
-/** SharedCredentialResponse */
-export interface SharedCredentialResponse {
-	/** Id */
-	id: number;
-	/** Credential Id */
-	credential_id: number;
-	/** Owner User Id */
-	owner_user_id: number;
-	/** Recipient User Id */
-	recipient_user_id: number;
-	/** Encrypted Sharing Key */
-	encrypted_sharing_key: string;
-	/** Encrypted Shared Data */
-	encrypted_shared_data: string;
-	/** Sharing Iv */
-	sharing_iv: string;
+/** NoteUpdate */
+export interface NoteUpdate {
 	/**
-	 * Created At
-	 * @format date-time
+	 * Data
+	 * @maxLength 1500000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
 	 */
-	created_at: string;
-	/** Credential Title */
-	credential_title: string;
-	/** Credential Url */
-	credential_url?: string | null;
-	/** Credential Username */
-	credential_username: string;
-	/** Owner Username */
-	owner_username: string;
+	data: string;
+	/**
+	 * Version
+	 * @min 1
+	 */
+	version: number;
 }
 
-/** SharedCredentialUpdate */
-export interface SharedCredentialUpdate {
-	/** Encrypted Sharing Key */
-	encrypted_sharing_key: string;
-	/** Encrypted Shared Data */
-	encrypted_shared_data: string;
-	/** Sharing Iv */
-	sharing_iv: string;
-}
-
-/** SharedUserResponse */
-export interface SharedUserResponse {
+/** PublicKeys */
+export interface PublicKeys {
 	/** Id */
 	id: number;
 	/** Username */
 	username: string;
-	/** Shared Credential Id */
-	shared_credential_id: number;
-	/** Encrypted Sharing Key */
-	encrypted_sharing_key: string;
-	/** Encrypted Shared Data */
-	encrypted_shared_data: string;
-	/** Sharing Iv */
-	sharing_iv: string;
+	/** Encryption Public Key */
+	encryption_public_key: string;
+	/** Signing Public Key */
+	signing_public_key: string;
+}
+
+/** ReceivedShare */
+export interface ReceivedShare {
+	/** Id */
+	id: number;
+	/**
+	 * Credential Id
+	 * @format uuid
+	 */
+	credential_id: string;
+	sender: PublicKeys;
+	/** Encrypted Key */
+	encrypted_key: string;
+	/** Data */
+	data: string;
+	/** Signature */
+	signature: string;
 	/**
 	 * Created At
 	 * @format date-time
 	 */
 	created_at: string;
+	/**
+	 * Updated At
+	 * @format date-time
+	 */
+	updated_at: string;
+}
+
+/** Role */
+export interface Role {
+	/** Id */
+	id: number;
+	/** Name */
+	name: string;
+}
+
+/** SentShare */
+export interface SentShare {
+	/** Id */
+	id: number;
+	/**
+	 * Credential Id
+	 * @format uuid
+	 */
+	credential_id: string;
+	recipient: PublicKeys;
+	/**
+	 * Created At
+	 * @format date-time
+	 */
+	created_at: string;
+}
+
+/** Session */
+export interface Session {
+	/** Access Token */
+	access_token: string;
+	/**
+	 * Token Type
+	 * @default "bearer"
+	 */
+	token_type?: string;
+	/** Expires In */
+	expires_in: number;
+	user: User;
+	/** Only ever returned to the account's owner. */
+	keys: UserKeys;
+}
+
+/** ShareCreate */
+export interface ShareCreate {
+	/** Recipient User Id */
+	recipient_user_id: number;
+	/**
+	 * Encrypted Key
+	 * @maxLength 516
+	 */
+	encrypted_key: string;
+	/**
+	 * Data
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	data: string;
+	/**
+	 * Signature
+	 * @maxLength 89
+	 */
+	signature: string;
+	/**
+	 * Credential Id
+	 * @format uuid
+	 */
+	credential_id: string;
+	/**
+	 * Credential Version
+	 * @min 1
+	 */
+	credential_version: number;
+}
+
+/** ShareData */
+export interface ShareData {
+	/** Recipient User Id */
+	recipient_user_id: number;
+	/**
+	 * Encrypted Key
+	 * @maxLength 516
+	 */
+	encrypted_key: string;
+	/**
+	 * Data
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	data: string;
+	/**
+	 * Signature
+	 * @maxLength 89
+	 */
+	signature: string;
+}
+
+/** Shares */
+export interface Shares {
+	/** Sent */
+	sent: SentShare[];
+	/** Received */
+	received: ReceivedShare[];
 }
 
 /** Token */
 export interface Token {
 	/** Access Token */
 	access_token: string;
-	/** Token Type */
-	token_type: string;
+	/**
+	 * Token Type
+	 * @default "bearer"
+	 */
+	token_type?: string;
+	/** Expires In */
+	expires_in: number;
 }
 
 /** User */
 export interface User {
-	/** Username */
-	username: string;
 	/** Id */
 	id: number;
+	/** Username */
+	username: string;
 	/** Avatar Url */
 	avatar_url?: string | null;
 	/**
@@ -318,13 +420,6 @@ export interface User {
 	 * @format date-time
 	 */
 	created_at: string;
-	/**
-	 * Updated At
-	 * @format date-time
-	 */
-	updated_at: string;
-	/** Encrypted Private Key */
-	encrypted_private_key: string;
 	/**
 	 * Roles
 	 * @default []
@@ -336,60 +431,79 @@ export interface User {
 export interface UserCreate {
 	/** Username */
 	username: string;
-	/** Login Password Hash */
-	login_password_hash: string;
-	/** Login Salt */
-	login_salt: string;
-	/** Encryption Salt */
-	encryption_salt: string;
-	/** Public Key */
-	public_key: string;
-	/** Encrypted Private Key */
-	encrypted_private_key: string;
+	/**
+	 * Auth Key
+	 * @maxLength 46
+	 */
+	auth_key: string;
+	/**
+	 * Kdf Salt
+	 * @maxLength 25
+	 */
+	kdf_salt: string;
+	/**
+	 * Kdf Iterations
+	 * @min 600000
+	 * @max 10000000
+	 */
+	kdf_iterations: number;
+	/**
+	 * Wrapped Vault Key
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	wrapped_vault_key: string;
+	/**
+	 * Encryption Public Key
+	 * @maxLength 1369
+	 */
+	encryption_public_key: string;
+	/**
+	 * Signing Public Key
+	 * @maxLength 1369
+	 */
+	signing_public_key: string;
+	/**
+	 * Encrypted Private Keys
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	encrypted_private_keys: string;
+	/**
+	 * Contacts
+	 * @maxLength 500000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	contacts: string;
+}
+
+/**
+ * UserKeys
+ * Only ever returned to the account's owner.
+ */
+export interface UserKeys {
+	/** Wrapped Vault Key */
+	wrapped_vault_key: string;
+	/** Encryption Public Key */
+	encryption_public_key: string;
+	/** Signing Public Key */
+	signing_public_key: string;
+	/** Encrypted Private Keys */
+	encrypted_private_keys: string;
 }
 
 /** UserLogin */
 export interface UserLogin {
-	/** Username */
+	/**
+	 * Username
+	 * @maxLength 64
+	 */
 	username: string;
-	/** Login Password Hash */
-	login_password_hash: string;
-}
-
-/** UserPublicKey */
-export interface UserPublicKey {
-	/** Id */
-	id: number;
-	/** Username */
-	username: string;
-	/** Public Key */
-	public_key: string;
-}
-
-/** UserSalts */
-export interface UserSalts {
-	/** Login Salt */
-	login_salt: string;
-	/** Encryption Salt */
-	encryption_salt: string;
-}
-
-/** UserStats */
-export interface UserStats {
-	/** Own Credentials Count */
-	own_credentials_count: number;
-	/** Shared Credentials Count */
-	shared_credentials_count: number;
-	/** Secure Notes Count */
-	secure_notes_count: number;
-	/** Categories Count */
-	categories_count: number;
-}
-
-/** UserUpdate */
-export interface UserUpdate {
-	/** Avatar Url */
-	avatar_url?: string | null;
+	/**
+	 * Auth Key
+	 * @maxLength 46
+	 */
+	auth_key: string;
 }
 
 /** ValidationError */
@@ -400,6 +514,10 @@ export interface ValidationError {
 	msg: string;
 	/** Error Type */
 	type: string;
+	/** Input */
+	input?: any;
+	/** Context */
+	ctx?: object;
 }
 
 export type QueryParamsType = Record<string | number, any>;
@@ -444,6 +562,7 @@ type CancelToken = Symbol | string | number;
 
 export enum ContentType {
 	Json = 'application/json',
+	JsonApi = 'application/vnd.api+json',
 	FormData = 'multipart/form-data',
 	UrlEncoded = 'application/x-www-form-urlencoded',
 	Text = 'text/plain'
@@ -507,10 +626,18 @@ export class HttpClient<SecurityDataType = unknown> {
 			input !== null && (typeof input === 'object' || typeof input === 'string')
 				? JSON.stringify(input)
 				: input,
+		[ContentType.JsonApi]: (input: any) =>
+			input !== null && (typeof input === 'object' || typeof input === 'string')
+				? JSON.stringify(input)
+				: input,
 		[ContentType.Text]: (input: any) =>
 			input !== null && typeof input !== 'string' ? JSON.stringify(input) : input,
-		[ContentType.FormData]: (input: any) =>
-			Object.keys(input || {}).reduce((formData, key) => {
+		[ContentType.FormData]: (input: any) => {
+			if (input instanceof FormData) {
+				return input;
+			}
+
+			return Object.keys(input || {}).reduce((formData, key) => {
 				const property = input[key];
 				formData.append(
 					key,
@@ -521,7 +648,8 @@ export class HttpClient<SecurityDataType = unknown> {
 							: `${property}`
 				);
 				return formData;
-			}, new FormData()),
+			}, new FormData());
+		},
 		[ContentType.UrlEncoded]: (input: any) => this.toQueryString(input)
 	};
 
@@ -594,13 +722,14 @@ export class HttpClient<SecurityDataType = unknown> {
 				body: typeof body === 'undefined' || body === null ? null : payloadFormatter(body)
 			}
 		).then(async (response) => {
-			const r = response.clone() as HttpResponse<T, E>;
+			const r = response as HttpResponse<T, E>;
 			r.data = null as unknown as T;
 			r.error = null as unknown as E;
 
+			const responseToParse = responseFormat ? response.clone() : response;
 			const data = !responseFormat
 				? r
-				: await response[responseFormat]()
+				: await responseToParse[responseFormat]()
 						.then((data) => {
 							if (r.ok) {
 								r.data = data;
@@ -626,19 +755,19 @@ export class HttpClient<SecurityDataType = unknown> {
 
 /**
  * @title PassOwl API
- * @version 1.0.0
+ * @version 2.0.0
  *
- * Backend pro aplikaci PassOwl
+ * Backend pro aplikaci PassOwl. Obsah trezoru přijímá jen zašifrovaný.
  */
 export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDataType> {
 	/**
 	 * No description
 	 *
-	 * @name ReadRootGet
+	 * @name ReadRoot
 	 * @summary Read Root
 	 * @request GET:/
 	 */
-	readRootGet = (params: RequestParams = {}) =>
+	readRoot = (params: RequestParams = {}) =>
 		this.request<any, any>({
 			path: `/`,
 			method: 'GET',
@@ -648,22 +777,25 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 
 	auth = {
 		/**
-		 * @description Get user's salts for login process - public endpoint
+		 * @description What the browser needs to derive keys from the master password.
 		 *
-		 * @tags authentication
-		 * @name GetUserSaltsAuthSaltsGet
-		 * @summary Get User Salts
-		 * @request GET:/auth/salts
+		 * @tags auth
+		 * @name GetKdfParams
+		 * @summary Get Kdf Params
+		 * @request GET:/auth/kdf
 		 */
-		getUserSaltsAuthSaltsGet: (
+		getKdfParams: (
 			query: {
-				/** Username */
+				/**
+				 * Username
+				 * @maxLength 64
+				 */
 				username: string;
 			},
 			params: RequestParams = {}
 		) =>
-			this.request<UserSalts, HTTPValidationError>({
-				path: `/auth/salts`,
+			this.request<KdfParams, HTTPValidationError>({
+				path: `/auth/kdf`,
 				method: 'GET',
 				query: query,
 				format: 'json',
@@ -673,12 +805,12 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		/**
 		 * No description
 		 *
-		 * @tags authentication
-		 * @name RegisterUserAuthRegisterPost
-		 * @summary Register User
+		 * @tags auth
+		 * @name Register
+		 * @summary Register
 		 * @request POST:/auth/register
 		 */
-		registerUserAuthRegisterPost: (data: UserCreate, params: RequestParams = {}) =>
+		register: (data: UserCreate, params: RequestParams = {}) =>
 			this.request<User, HTTPValidationError>({
 				path: `/auth/register`,
 				method: 'POST',
@@ -691,18 +823,53 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		/**
 		 * No description
 		 *
-		 * @tags authentication
-		 * @name LoginUserAuthLoginPost
-		 * @summary Login User
+		 * @tags auth
+		 * @name Login
+		 * @summary Login
 		 * @request POST:/auth/login
 		 */
-		loginUserAuthLoginPost: (data: UserLogin, params: RequestParams = {}) =>
-			this.request<Token, HTTPValidationError>({
+		login: (data: UserLogin, params: RequestParams = {}) =>
+			this.request<Session, HTTPValidationError>({
 				path: `/auth/login`,
 				method: 'POST',
 				body: data,
 				type: ContentType.Json,
 				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description A fresh token for an active user, within the maximum session length.
+		 *
+		 * @tags auth
+		 * @name Renew
+		 * @summary Renew
+		 * @request POST:/auth/renew
+		 * @secure
+		 */
+		renew: (params: RequestParams = {}) =>
+			this.request<Token, any>({
+				path: `/auth/renew`,
+				method: 'POST',
+				secure: true,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags auth
+		 * @name LogoutEverywhere
+		 * @summary Logout Everywhere
+		 * @request POST:/auth/logout-everywhere
+		 * @secure
+		 */
+		logoutEverywhere: (params: RequestParams = {}) =>
+			this.request<void, any>({
+				path: `/auth/logout-everywhere`,
+				method: 'POST',
+				secure: true,
 				...params
 			})
 	};
@@ -711,12 +878,12 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * No description
 		 *
 		 * @tags users
-		 * @name GetCurrentUserInfoUsersMeGet
-		 * @summary Get Current User Info
+		 * @name GetMe
+		 * @summary Get Me
 		 * @request GET:/users/me
 		 * @secure
 		 */
-		getCurrentUserInfoUsersMeGet: (params: RequestParams = {}) =>
+		getMe: (params: RequestParams = {}) =>
 			this.request<User, any>({
 				path: `/users/me`,
 				method: 'GET',
@@ -729,12 +896,12 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * No description
 		 *
 		 * @tags users
-		 * @name UpdateUserAvatarUsersMeAvatarPut
-		 * @summary Update User Avatar
+		 * @name UpdateAvatar
+		 * @summary Update Avatar
 		 * @request PUT:/users/me/avatar
 		 * @secure
 		 */
-		updateUserAvatarUsersMeAvatarPut: (data: UserUpdate, params: RequestParams = {}) =>
+		updateAvatar: (data: AvatarUpdate, params: RequestParams = {}) =>
 			this.request<User, HTTPValidationError>({
 				path: `/users/me/avatar`,
 				method: 'PUT',
@@ -746,45 +913,66 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 			}),
 
 		/**
-		 * @description Aktualizace asymetrických klíčů uživatele
+		 * No description
 		 *
 		 * @tags users
-		 * @name UpdateUserKeysUsersKeysPut
-		 * @summary Update User Keys
-		 * @request PUT:/users/keys
+		 * @name GetContacts
+		 * @summary Get Contacts
+		 * @request GET:/users/me/contacts
 		 * @secure
 		 */
-		updateUserKeysUsersKeysPut: (
-			query: {
-				/** Public Key */
-				public_key: string;
-				/** Encrypted Private Key */
-				encrypted_private_key: string;
-			},
-			params: RequestParams = {}
-		) =>
-			this.request<any, HTTPValidationError>({
-				path: `/users/keys`,
-				method: 'PUT',
-				query: query,
+		getContacts: (params: RequestParams = {}) =>
+			this.request<Contacts, any>({
+				path: `/users/me/contacts`,
+				method: 'GET',
 				secure: true,
 				format: 'json',
 				...params
 			}),
 
 		/**
-		 * @description Získá statistiky pro aktuálního uživatele
+		 * No description
 		 *
 		 * @tags users
-		 * @name GetCurrentUserStatsUsersMeStatsGet
-		 * @summary Get Current User Stats
-		 * @request GET:/users/me/stats
+		 * @name UpdateContacts
+		 * @summary Update Contacts
+		 * @request PUT:/users/me/contacts
 		 * @secure
 		 */
-		getCurrentUserStatsUsersMeStatsGet: (params: RequestParams = {}) =>
-			this.request<UserStats, any>({
-				path: `/users/me/stats`,
+		updateContacts: (data: ContactsUpdate, params: RequestParams = {}) =>
+			this.request<Contacts, HTTPValidationError>({
+				path: `/users/me/contacts`,
+				method: 'PUT',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description Public keys of one user. Exact names only, so nobody can browse the list of users.
+		 *
+		 * @tags users
+		 * @name LookupUser
+		 * @summary Lookup User
+		 * @request GET:/users/lookup
+		 * @secure
+		 */
+		lookupUser: (
+			query: {
+				/**
+				 * Username
+				 * @maxLength 64
+				 */
+				username: string;
+			},
+			params: RequestParams = {}
+		) =>
+			this.request<PublicKeys, HTTPValidationError>({
+				path: `/users/lookup`,
 				method: 'GET',
+				query: query,
 				secure: true,
 				format: 'json',
 				...params
@@ -795,36 +983,15 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * No description
 		 *
 		 * @tags credentials
-		 * @name GetCredentialsCredentialsGet
-		 * @summary Get Credentials
-		 * @request GET:/credentials/
+		 * @name ListCredentials
+		 * @summary List Credentials
+		 * @request GET:/credentials
 		 * @secure
 		 */
-		getCredentialsCredentialsGet: (
-			query?: {
-				/**
-				 * Skip
-				 * @default 0
-				 */
-				skip?: number;
-				/**
-				 * Limit
-				 * @default 100
-				 */
-				limit?: number;
-				/** Sort By */
-				sort_by?: string;
-				/** Sort Direction */
-				sort_direction?: string;
-				/** Filter Category */
-				filter_category?: number | null;
-			},
-			params: RequestParams = {}
-		) =>
-			this.request<CredentialListResponse, HTTPValidationError>({
-				path: `/credentials/`,
+		listCredentials: (params: RequestParams = {}) =>
+			this.request<Credential[], any>({
+				path: `/credentials`,
 				method: 'GET',
-				query: query,
 				secure: true,
 				format: 'json',
 				...params
@@ -834,14 +1001,14 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * No description
 		 *
 		 * @tags credentials
-		 * @name CreateCredentialCredentialsPost
+		 * @name CreateCredential
 		 * @summary Create Credential
-		 * @request POST:/credentials/
+		 * @request POST:/credentials
 		 * @secure
 		 */
-		createCredentialCredentialsPost: (data: CredentialCreate, params: RequestParams = {}) =>
+		createCredential: (data: CredentialCreate, params: RequestParams = {}) =>
 			this.request<Credential, HTTPValidationError>({
-				path: `/credentials/`,
+				path: `/credentials`,
 				method: 'POST',
 				body: data,
 				secure: true,
@@ -851,37 +1018,15 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 			}),
 
 		/**
-		 * No description
+		 * @description Replace a credential together with every shared copy, or nothing at all. When someone was added or removed in the meantime the update is refused, so a recipient can never silently keep an old password.
 		 *
 		 * @tags credentials
-		 * @name GetCredentialCredentialsCredentialIdGet
-		 * @summary Get Credential
-		 * @request GET:/credentials/{credential_id}
-		 * @secure
-		 */
-		getCredentialCredentialsCredentialIdGet: (credentialId: number, params: RequestParams = {}) =>
-			this.request<Credential, HTTPValidationError>({
-				path: `/credentials/${credentialId}`,
-				method: 'GET',
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * No description
-		 *
-		 * @tags credentials
-		 * @name UpdateCredentialCredentialsCredentialIdPut
+		 * @name UpdateCredential
 		 * @summary Update Credential
 		 * @request PUT:/credentials/{credential_id}
 		 * @secure
 		 */
-		updateCredentialCredentialsCredentialIdPut: (
-			credentialId: number,
-			data: CredentialUpdate,
-			params: RequestParams = {}
-		) =>
+		updateCredential: (credentialId: string, data: CredentialUpdate, params: RequestParams = {}) =>
 			this.request<Credential, HTTPValidationError>({
 				path: `/credentials/${credentialId}`,
 				method: 'PUT',
@@ -896,52 +1041,33 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * No description
 		 *
 		 * @tags credentials
-		 * @name DeleteCredentialCredentialsCredentialIdDelete
+		 * @name DeleteCredential
 		 * @summary Delete Credential
 		 * @request DELETE:/credentials/{credential_id}
 		 * @secure
 		 */
-		deleteCredentialCredentialsCredentialIdDelete: (
-			credentialId: number,
-			params: RequestParams = {}
-		) =>
-			this.request<any, HTTPValidationError>({
+		deleteCredential: (credentialId: string, params: RequestParams = {}) =>
+			this.request<void, HTTPValidationError>({
 				path: `/credentials/${credentialId}`,
 				method: 'DELETE',
 				secure: true,
-				format: 'json',
 				...params
 			})
 	};
-	secureNotes = {
+	shares = {
 		/**
 		 * No description
 		 *
-		 * @tags secure-notes
-		 * @name GetSecureNotesSecureNotesGet
-		 * @summary Get Secure Notes
-		 * @request GET:/secure-notes/
+		 * @tags shares
+		 * @name ListShares
+		 * @summary List Shares
+		 * @request GET:/shares
 		 * @secure
 		 */
-		getSecureNotesSecureNotesGet: (
-			query?: {
-				/**
-				 * Skip
-				 * @default 0
-				 */
-				skip?: number;
-				/**
-				 * Limit
-				 * @default 100
-				 */
-				limit?: number;
-			},
-			params: RequestParams = {}
-		) =>
-			this.request<SecureNoteListResponse, HTTPValidationError>({
-				path: `/secure-notes/`,
+		listShares: (params: RequestParams = {}) =>
+			this.request<Shares, any>({
+				path: `/shares`,
 				method: 'GET',
-				query: query,
 				secure: true,
 				format: 'json',
 				...params
@@ -950,15 +1076,15 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		/**
 		 * No description
 		 *
-		 * @tags secure-notes
-		 * @name CreateSecureNoteSecureNotesPost
-		 * @summary Create Secure Note
-		 * @request POST:/secure-notes/
+		 * @tags shares
+		 * @name CreateShare
+		 * @summary Create Share
+		 * @request POST:/shares
 		 * @secure
 		 */
-		createSecureNoteSecureNotesPost: (data: SecureNoteCreate, params: RequestParams = {}) =>
-			this.request<SecureNote, HTTPValidationError>({
-				path: `/secure-notes/`,
+		createShare: (data: ShareCreate, params: RequestParams = {}) =>
+			this.request<SentShare, HTTPValidationError>({
+				path: `/shares`,
 				method: 'POST',
 				body: data,
 				secure: true,
@@ -968,161 +1094,19 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 			}),
 
 		/**
-		 * No description
+		 * @description The owner stops sharing, or the recipient removes it from their list.
 		 *
-		 * @tags secure-notes
-		 * @name GetSecureNoteSecureNotesNoteIdGet
-		 * @summary Get Secure Note
-		 * @request GET:/secure-notes/{note_id}
+		 * @tags shares
+		 * @name DeleteShare
+		 * @summary Delete Share
+		 * @request DELETE:/shares/{share_id}
 		 * @secure
 		 */
-		getSecureNoteSecureNotesNoteIdGet: (noteId: number, params: RequestParams = {}) =>
-			this.request<SecureNote, HTTPValidationError>({
-				path: `/secure-notes/${noteId}`,
-				method: 'GET',
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * No description
-		 *
-		 * @tags secure-notes
-		 * @name UpdateSecureNoteSecureNotesNoteIdPut
-		 * @summary Update Secure Note
-		 * @request PUT:/secure-notes/{note_id}
-		 * @secure
-		 */
-		updateSecureNoteSecureNotesNoteIdPut: (
-			noteId: number,
-			data: SecureNoteUpdate,
-			params: RequestParams = {}
-		) =>
-			this.request<SecureNote, HTTPValidationError>({
-				path: `/secure-notes/${noteId}`,
-				method: 'PUT',
-				body: data,
-				secure: true,
-				type: ContentType.Json,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * No description
-		 *
-		 * @tags secure-notes
-		 * @name DeleteSecureNoteSecureNotesNoteIdDelete
-		 * @summary Delete Secure Note
-		 * @request DELETE:/secure-notes/{note_id}
-		 * @secure
-		 */
-		deleteSecureNoteSecureNotesNoteIdDelete: (noteId: number, params: RequestParams = {}) =>
-			this.request<any, HTTPValidationError>({
-				path: `/secure-notes/${noteId}`,
+		deleteShare: (shareId: number, params: RequestParams = {}) =>
+			this.request<void, HTTPValidationError>({
+				path: `/shares/${shareId}`,
 				method: 'DELETE',
 				secure: true,
-				format: 'json',
-				...params
-			})
-	};
-	categories = {
-		/**
-		 * No description
-		 *
-		 * @tags categories
-		 * @name GetCategoriesCategoriesGet
-		 * @summary Get Categories
-		 * @request GET:/categories/
-		 * @secure
-		 */
-		getCategoriesCategoriesGet: (params: RequestParams = {}) =>
-			this.request<PasswordCategory[], any>({
-				path: `/categories/`,
-				method: 'GET',
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * No description
-		 *
-		 * @tags categories
-		 * @name CreateCategoryCategoriesPost
-		 * @summary Create Category
-		 * @request POST:/categories/
-		 * @secure
-		 */
-		createCategoryCategoriesPost: (data: PasswordCategoryCreate, params: RequestParams = {}) =>
-			this.request<PasswordCategory, HTTPValidationError>({
-				path: `/categories/`,
-				method: 'POST',
-				body: data,
-				secure: true,
-				type: ContentType.Json,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * No description
-		 *
-		 * @tags categories
-		 * @name GetCategoryCategoriesCategoryIdGet
-		 * @summary Get Category
-		 * @request GET:/categories/{category_id}
-		 * @secure
-		 */
-		getCategoryCategoriesCategoryIdGet: (categoryId: number, params: RequestParams = {}) =>
-			this.request<PasswordCategory, HTTPValidationError>({
-				path: `/categories/${categoryId}`,
-				method: 'GET',
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * No description
-		 *
-		 * @tags categories
-		 * @name UpdateCategoryCategoriesCategoryIdPut
-		 * @summary Update Category
-		 * @request PUT:/categories/{category_id}
-		 * @secure
-		 */
-		updateCategoryCategoriesCategoryIdPut: (
-			categoryId: number,
-			data: PasswordCategoryUpdate,
-			params: RequestParams = {}
-		) =>
-			this.request<PasswordCategory, HTTPValidationError>({
-				path: `/categories/${categoryId}`,
-				method: 'PUT',
-				body: data,
-				secure: true,
-				type: ContentType.Json,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * No description
-		 *
-		 * @tags categories
-		 * @name DeleteCategoryCategoriesCategoryIdDelete
-		 * @summary Delete Category
-		 * @request DELETE:/categories/{category_id}
-		 * @secure
-		 */
-		deleteCategoryCategoriesCategoryIdDelete: (categoryId: number, params: RequestParams = {}) =>
-			this.request<any, HTTPValidationError>({
-				path: `/categories/${categoryId}`,
-				method: 'DELETE',
-				secure: true,
-				format: 'json',
 				...params
 			})
 	};
@@ -1131,20 +1115,22 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * No description
 		 *
 		 * @tags admin
-		 * @name GetAllUsersAdminUsersGet
-		 * @summary Get All Users
+		 * @name ListUsers
+		 * @summary List Users
 		 * @request GET:/admin/users
 		 * @secure
 		 */
-		getAllUsersAdminUsersGet: (
+		listUsers: (
 			query?: {
 				/**
-				 * Skip
+				 * After Id
 				 * @default 0
 				 */
-				skip?: number;
+				after_id?: number;
 				/**
 				 * Limit
+				 * @min 1
+				 * @max 200
 				 * @default 100
 				 */
 				limit?: number;
@@ -1161,23 +1147,22 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 			}),
 
 		/**
-		 * No description
+		 * @description Newest first. Pages by ID, because opening this page adds rows itself.
 		 *
 		 * @tags admin
-		 * @name GetAuditLogsAdminAuditLogsGet
-		 * @summary Get Audit Logs
+		 * @name ListAuditLogs
+		 * @summary List Audit Logs
 		 * @request GET:/admin/audit-logs
 		 * @secure
 		 */
-		getAuditLogsAdminAuditLogsGet: (
+		listAuditLogs: (
 			query?: {
-				/**
-				 * Skip
-				 * @default 0
-				 */
-				skip?: number;
+				/** Before Id */
+				before_id?: number | null;
 				/**
 				 * Limit
+				 * @min 1
+				 * @max 200
 				 * @default 100
 				 */
 				limit?: number;
@@ -1195,22 +1180,37 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 				...params
 			})
 	};
-	api = {
+	notes = {
 		/**
-		 * @description Sdílení hesla s jiným uživatelem
+		 * No description
 		 *
-		 * @tags sharing
-		 * @name ShareCredentialApiSharingSharePost
-		 * @summary Share Credential
-		 * @request POST:/api/sharing/share
+		 * @tags notes
+		 * @name ListNotes
+		 * @summary List Notes
+		 * @request GET:/notes
 		 * @secure
 		 */
-		shareCredentialApiSharingSharePost: (
-			data: SharedCredentialCreate,
-			params: RequestParams = {}
-		) =>
-			this.request<SharedCredentialResponse, HTTPValidationError>({
-				path: `/api/sharing/share`,
+		listNotes: (params: RequestParams = {}) =>
+			this.request<Item[], any>({
+				path: `/notes`,
+				method: 'GET',
+				secure: true,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags notes
+		 * @name CreateNote
+		 * @summary Create Note
+		 * @request POST:/notes
+		 * @secure
+		 */
+		createNote: (data: NoteCreate, params: RequestParams = {}) =>
+			this.request<Item, HTTPValidationError>({
+				path: `/notes`,
 				method: 'POST',
 				body: data,
 				secure: true,
@@ -1220,188 +1220,115 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 			}),
 
 		/**
-		 * @description Získání hesel sdílených s aktuálním uživatelem
+		 * No description
 		 *
-		 * @tags sharing
-		 * @name GetReceivedSharedCredentialsApiSharingReceivedGet
-		 * @summary Get Received Shared Credentials
-		 * @request GET:/api/sharing/received
+		 * @tags notes
+		 * @name UpdateNote
+		 * @summary Update Note
+		 * @request PUT:/notes/{item_id}
 		 * @secure
 		 */
-		getReceivedSharedCredentialsApiSharingReceivedGet: (
-			query?: {
-				/**
-				 * Skip
-				 * @default 0
-				 */
-				skip?: number;
-				/**
-				 * Limit
-				 * @default 100
-				 */
-				limit?: number;
-			},
-			params: RequestParams = {}
-		) =>
-			this.request<SharedCredentialListResponse, HTTPValidationError>({
-				path: `/api/sharing/received`,
-				method: 'GET',
-				query: query,
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * @description Získání hesel, která aktuální uživatel sdílí
-		 *
-		 * @tags sharing
-		 * @name GetOwnedSharedCredentialsApiSharingOwnedGet
-		 * @summary Get Owned Shared Credentials
-		 * @request GET:/api/sharing/owned
-		 * @secure
-		 */
-		getOwnedSharedCredentialsApiSharingOwnedGet: (params: RequestParams = {}) =>
-			this.request<SharedCredentialResponse[], any>({
-				path: `/api/sharing/owned`,
-				method: 'GET',
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * @description Zrušení sdílení hesla
-		 *
-		 * @tags sharing
-		 * @name DeleteSharedCredentialApiSharingSharedCredentialIdDelete
-		 * @summary Delete Shared Credential
-		 * @request DELETE:/api/sharing/{shared_credential_id}
-		 * @secure
-		 */
-		deleteSharedCredentialApiSharingSharedCredentialIdDelete: (
-			sharedCredentialId: number,
-			params: RequestParams = {}
-		) =>
-			this.request<any, HTTPValidationError>({
-				path: `/api/sharing/${sharedCredentialId}`,
-				method: 'DELETE',
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * @description Získání veřejného klíče uživatele
-		 *
-		 * @tags sharing
-		 * @name GetUserPublicKeyApiSharingUsersUserIdPublicKeyGet
-		 * @summary Get User Public Key
-		 * @request GET:/api/sharing/users/{user_id}/public-key
-		 * @secure
-		 */
-		getUserPublicKeyApiSharingUsersUserIdPublicKeyGet: (
-			userId: number,
-			params: RequestParams = {}
-		) =>
-			this.request<UserPublicKey, HTTPValidationError>({
-				path: `/api/sharing/users/${userId}/public-key`,
-				method: 'GET',
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * @description Vyhledání uživatelů pro sdílení
-		 *
-		 * @tags sharing
-		 * @name SearchUsersApiSharingUsersSearchGet
-		 * @summary Search Users
-		 * @request GET:/api/sharing/users/search
-		 * @secure
-		 */
-		searchUsersApiSharingUsersSearchGet: (
-			query: {
-				/** Q */
-				q: string;
-			},
-			params: RequestParams = {}
-		) =>
-			this.request<any, HTTPValidationError>({
-				path: `/api/sharing/users/search`,
-				method: 'GET',
-				query: query,
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * @description Získání seznamu uživatelů, se kterými je sdíleno dané heslo
-		 *
-		 * @tags sharing
-		 * @name GetCredentialSharedUsersApiSharingCredentialCredentialIdUsersGet
-		 * @summary Get Credential Shared Users
-		 * @request GET:/api/sharing/credential/{credential_id}/users
-		 * @secure
-		 */
-		getCredentialSharedUsersApiSharingCredentialCredentialIdUsersGet: (
-			credentialId: number,
-			params: RequestParams = {}
-		) =>
-			this.request<SharedUserResponse[], HTTPValidationError>({
-				path: `/api/sharing/credential/${credentialId}/users`,
-				method: 'GET',
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * @description Zrušení sdílení hesla s konkrétním uživatelem
-		 *
-		 * @tags sharing
-		 * @name DeleteCredentialSharingApiSharingCredentialCredentialIdUserUserIdDelete
-		 * @summary Delete Credential Sharing
-		 * @request DELETE:/api/sharing/credential/{credential_id}/user/{user_id}
-		 * @secure
-		 */
-		deleteCredentialSharingApiSharingCredentialCredentialIdUserUserIdDelete: (
-			credentialId: number,
-			userId: number,
-			params: RequestParams = {}
-		) =>
-			this.request<any, HTTPValidationError>({
-				path: `/api/sharing/credential/${credentialId}/user/${userId}`,
-				method: 'DELETE',
-				secure: true,
-				format: 'json',
-				...params
-			}),
-
-		/**
-		 * @description Aktualizace sdíleného hesla
-		 *
-		 * @tags sharing
-		 * @name UpdateCredentialSharingApiSharingCredentialCredentialIdUserUserIdPut
-		 * @summary Update Credential Sharing
-		 * @request PUT:/api/sharing/credential/{credential_id}/user/{user_id}
-		 * @secure
-		 */
-		updateCredentialSharingApiSharingCredentialCredentialIdUserUserIdPut: (
-			credentialId: number,
-			userId: number,
-			data: SharedCredentialUpdate,
-			params: RequestParams = {}
-		) =>
-			this.request<SharedCredentialResponse, HTTPValidationError>({
-				path: `/api/sharing/credential/${credentialId}/user/${userId}`,
+		updateNote: (itemId: string, data: NoteUpdate, params: RequestParams = {}) =>
+			this.request<Item, HTTPValidationError>({
+				path: `/notes/${itemId}`,
 				method: 'PUT',
 				body: data,
 				secure: true,
 				type: ContentType.Json,
 				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags notes
+		 * @name DeleteNote
+		 * @summary Delete Note
+		 * @request DELETE:/notes/{item_id}
+		 * @secure
+		 */
+		deleteNote: (itemId: string, params: RequestParams = {}) =>
+			this.request<void, HTTPValidationError>({
+				path: `/notes/${itemId}`,
+				method: 'DELETE',
+				secure: true,
+				...params
+			})
+	};
+	categories = {
+		/**
+		 * No description
+		 *
+		 * @tags categories
+		 * @name ListCategories
+		 * @summary List Categories
+		 * @request GET:/categories
+		 * @secure
+		 */
+		listCategories: (params: RequestParams = {}) =>
+			this.request<Item[], any>({
+				path: `/categories`,
+				method: 'GET',
+				secure: true,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags categories
+		 * @name CreateCategory
+		 * @summary Create Category
+		 * @request POST:/categories
+		 * @secure
+		 */
+		createCategory: (data: CategoryCreate, params: RequestParams = {}) =>
+			this.request<Item, HTTPValidationError>({
+				path: `/categories`,
+				method: 'POST',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags categories
+		 * @name UpdateCategory
+		 * @summary Update Category
+		 * @request PUT:/categories/{item_id}
+		 * @secure
+		 */
+		updateCategory: (itemId: string, data: CategoryUpdate, params: RequestParams = {}) =>
+			this.request<Item, HTTPValidationError>({
+				path: `/categories/${itemId}`,
+				method: 'PUT',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags categories
+		 * @name DeleteCategory
+		 * @summary Delete Category
+		 * @request DELETE:/categories/{item_id}
+		 * @secure
+		 */
+		deleteCategory: (itemId: string, params: RequestParams = {}) =>
+			this.request<void, HTTPValidationError>({
+				path: `/categories/${itemId}`,
+				method: 'DELETE',
+				secure: true,
 				...params
 			})
 	};
@@ -1409,11 +1336,11 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		/**
 		 * No description
 		 *
-		 * @name HealthCheckHealthGet
+		 * @name HealthCheck
 		 * @summary Health Check
 		 * @request GET:/health
 		 */
-		healthCheckHealthGet: (params: RequestParams = {}) =>
+		healthCheck: (params: RequestParams = {}) =>
 			this.request<any, any>({
 				path: `/health`,
 				method: 'GET',

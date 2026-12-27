@@ -1,29 +1,21 @@
-import { Api } from './api';
 import { PUBLIC_API_URL } from '$app/env/public';
-import { browser } from '$app/env';
+import { Api } from './api.ts';
 
-/**
- * Globální instance API klienta s automatickou autentizací
- */
-export const api = new Api({
+let onUnauthorized = () => {};
+
+/** Zavolá se, když server odmítne token (vypršel nebo byl zneplatněn). */
+export function setUnauthorizedHandler(handler: () => void) {
+	onUnauthorized = handler;
+}
+
+/** Token zůstává jen v paměti, nikdy se neukládá do prohlížeče. */
+export const api = new Api<string>({
 	baseUrl: PUBLIC_API_URL,
-	securityWorker: (token: string | null) => {
-		if (token) {
-			return {
-				headers: {
-					Authorization: `Bearer ${token}`
-				}
-			};
-		}
-		return {};
+	baseApiParams: { cache: 'no-store', credentials: 'omit' },
+	securityWorker: (token) => (token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+	customFetch: async (input, init) => {
+		const response = await fetch(input, init);
+		if (response.status === 401 && !String(input).endsWith('/auth/login')) onUnauthorized();
+		return response;
 	}
 });
-
-// Inicializace tokenu při načtení - pouze v browseru
-if (browser) {
-	// Získat token z localStorage a nastavit ho
-	const token = localStorage.getItem('access_token');
-	if (token) {
-		api.setSecurityData(token);
-	}
-}

@@ -3,16 +3,12 @@
 	import '../../app.css';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { authUser, AuthStore } from '#lib/stores/auth.js';
+	import { session } from '#lib/session.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 
 	onMount(() => {
-		AuthStore.initialize();
-
-		if ($authUser.isLoggedIn) {
-			goto('/dashboard');
-		}
+		if (session.status !== 'anonymous') goto('/dashboard', { replace: true });
 	});
 </script>
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	interface Props {
 		username: string;
-		url?: string;
+		url?: string | null;
 	}
 
 	let { username, url }: Props = $props();

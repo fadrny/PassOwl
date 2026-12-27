@@ -1,23 +1,14 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
 	import { getCategoryColorName, getSafeColor } from '#lib/config/category-colors.ts';
-	import type { PasswordCategory } from '#lib/services/api.ts';
+	import { formatDate } from '#lib/utils/format.ts';
+	import { type Category, vault } from '#lib/vault.svelte.ts';
 
-	interface Props {
-		categories: PasswordCategory[];
-		onEdit?: (id: string) => void;
-	}
-
-	let { categories = [], onEdit }: Props = $props();
-
-	function formatDate(dateString?: string): string {
-		if (!dateString) return '';
-		return new Date(dateString).toLocaleDateString('cs-CZ');
-	}
+	let { onEdit }: { onEdit: (category: Category) => void } = $props();
 </script>
 
 <div class="overflow-hidden bg-white shadow sm:rounded-md">
-	{#if categories.length === 0}
+	{#if vault.categories.length === 0}
 		<div class="py-12 text-center">
 			<svg
 				class="mx-auto h-12 w-12 text-gray-400"
@@ -64,7 +55,7 @@
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-gray-200 bg-white">
-					{#each categories as category (category.id)}
+					{#each vault.categories as category (category.id)}
 						<tr class="hover:bg-gray-50">
 							<td class="px-6 py-4 whitespace-nowrap">
 								<div class="text-sm font-medium text-gray-900">
@@ -75,18 +66,19 @@
 								<div class="flex items-center space-x-3">
 									<div
 										class="h-4 w-4 rounded-full border border-gray-300"
-										style="background-color: {getSafeColor(category.color_hex)}"
+										style="background-color: {getSafeColor(category.color)}"
 									></div>
 									<span class="text-sm text-gray-900">
-										{getCategoryColorName(category.color_hex)}
+										{getCategoryColorName(category.color)}
 									</span>
 								</div>
 							</td>
 							<td class="px-6 py-4 text-sm whitespace-nowrap text-gray-500">
-								{formatDate(category.created_at)}
+								{formatDate(category.createdAt)}
 							</td>
 							<td class="px-6 py-4 text-right text-sm font-medium whitespace-nowrap">
-								<Button variant="ghost" size="sm" onclick={() => onEdit?.(category.id.toString())}>
+								<Button variant="ghost" size="sm" onclick={() => onEdit(category)}>
+									<span class="sr-only">Upravit kategorii</span>
 									<svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 										<path
 											stroke-linecap="round"

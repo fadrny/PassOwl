@@ -1,38 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import DashboardCard from '#lib/components/layout/DashboardCard.svelte';
 	import { goto } from '$app/navigation';
-	import { StatsManager } from '#lib/services/stats-manager.ts';
-	import type { UserStats } from '#lib/services/api.ts';
-
-	let stats: UserStats | null = $state(null);
-	let loading = $state(true);
-	let error: string | null = $state(null);
-
-	onMount(async () => {
-		await loadStats();
-	});
-
-	async function loadStats() {
-		loading = true;
-		error = null;
-
-		try {
-			const result = await StatsManager.getUserStats();
-
-			if (result.error) {
-				error = result.error.detail;
-				console.error('Error loading stats:', result.error);
-			} else {
-				stats = result.data || null;
-			}
-		} catch (err) {
-			console.error('Failed to load stats:', err);
-			error = 'Nepodařilo se načíst statistiky';
-		} finally {
-			loading = false;
-		}
-	}
+	import { plural } from '#lib/utils/format.ts';
+	import { vault } from '#lib/vault.svelte.ts';
 </script>
 
 <svelte:head>
@@ -47,33 +17,13 @@
 			Vaše bezpečná aplikace pro správu hesel je připravena k použití.
 		</p>
 
-		{#if error}
-			<div class="mb-6 rounded-md border border-yellow-200 bg-yellow-50 p-4">
-				<div class="flex">
-					<svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
-						<path
-							fill-rule="evenodd"
-							d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-							clip-rule="evenodd"
-						/>
-					</svg>
-					<div class="ml-3">
-						<p class="text-sm text-yellow-700">
-							{error}
-						</p>
-					</div>
-				</div>
-			</div>
-		{/if}
-
 		<!-- Statistiky -->
 		<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
 			<DashboardCard
 				title="Hesla"
 				description="Spravujte svá hesla bezpečně a organizovaně"
 				buttonText="Zobrazit hesla"
-				count={stats ? stats.own_credentials_count : null}
-				{loading}
+				count={vault.credentials.length}
 				onclick={() => goto('/dashboard/passwords')}
 			/>
 
@@ -81,8 +31,7 @@
 				title="Bezpečné poznámky"
 				description="Ukládejte důležité informace šifrovaně"
 				buttonText="Zobrazit poznámky"
-				count={stats ? stats.secure_notes_count : null}
-				{loading}
+				count={vault.notes.length}
 				onclick={() => goto('/dashboard/notes')}
 			/>
 
@@ -90,14 +39,13 @@
 				title="Kategorie"
 				description="Organizujte svá hesla do kategorií"
 				buttonText="Spravovat kategorie"
-				count={stats ? stats.categories_count : null}
-				{loading}
+				count={vault.categories.length}
 				onclick={() => goto('/dashboard/categories')}
 			/>
 		</div>
 
 		<!-- Dodatečné statistiky -->
-		{#if stats && stats.shared_credentials_count > 0}
+		{#if vault.received.length > 0}
 			<div class="mt-8 rounded-lg border border-blue-200 bg-blue-50 p-4">
 				<div class="flex items-center">
 					<svg class="h-5 w-5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -113,15 +61,9 @@
 						<div class="mt-1 text-sm text-blue-700">
 							<p>
 								S vámi je sdíleno <span class="font-semibold">
-									{stats.shared_credentials_count}
+									{vault.received.length}
 								</span>
-								{#if stats.shared_credentials_count === 1}
-									heslo
-								{:else if stats.shared_credentials_count >= 2 && stats.shared_credentials_count <= 4}
-									hesla
-								{:else}
-									hesel
-								{/if}
+								{plural(vault.received.length, 'heslo', 'hesla', 'hesel')}
 								od jiných uživatelů.
 							</p>
 						</div>

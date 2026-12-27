@@ -1,177 +1,118 @@
 <script lang="ts">
 	import Button from '../ui/Button.svelte';
-	import type { PasswordCategory } from '#lib/services/api.ts';
-	import MdLink from 'svelte-icons/md/MdLink.svelte';
-	import { openSafeUrl, toSafeUrl } from '#lib/utils/safe-url.ts';
-
-	export interface TransformedPassword {
-		id: string;
-		name: string;
-		username: string;
-		encryptedPassword: string;
-		decryptedPassword?: string;
-		url?: string;
-		category?: {
-			id: string;
-			name: string;
-			color: string;
-		};
-		created_at?: string;
-		updated_at?: string;
-	}
+	import CopyButton from '../ui/CopyButton.svelte';
+	import Pagination from '../ui/Pagination.svelte';
+	import SecretCell from '../ui/SecretCell.svelte';
+	import TitleLink from '../ui/TitleLink.svelte';
+	import { getSafeColor } from '#lib/config/category-colors.ts';
+	import { formatDate } from '#lib/utils/format.ts';
+	import { type Credential, vault } from '#lib/vault.svelte.ts';
 
 	interface Props {
-		passwords: TransformedPassword[];
-		categories: PasswordCategory[];
-		loading: boolean;
-		// Pagination props
-		currentPage?: number;
-		totalPages?: number;
-		totalCount?: number;
-		// Event handlers
-		onDecrypt?: (id: string) => void;
-		onEdit?: (id: string) => void;
-		onShare?: (id: string) => void;
-		onSortChange?: (sortBy: string, direction: string) => void;
-		onCategoryFilter?: (categoryId: number | null) => void;
-		onPageChange?: (page: number) => void;
-		// Current state
-		currentSort?: { by: string; direction: string };
-		currentCategoryFilter?: number | null;
+		onEdit: (credential: Credential) => void;
+		onShare: (credential: Credential) => void;
 	}
 
-	let {
-		passwords,
-		categories,
-		loading = false,
-		currentPage = 1,
-		totalPages = 1,
-		totalCount = 0,
-		onDecrypt,
-		onEdit,
-		onShare,
-		onSortChange,
-		onCategoryFilter,
-		onPageChange,
-		currentSort = { by: '', direction: 'asc' },
-		currentCategoryFilter = null
-	}: Props = $props();
+	let { onEdit, onShare }: Props = $props();
 
-	// Stav pro sledování, které heslo je dešifrované
-	const decryptedPasswordIds = $derived(
-		new Set(passwords.filter((p) => p.decryptedPassword !== undefined).map((p) => p.id))
-	);
+	const PAGE_SIZE = 10;
+	type SortKey = 'title' | 'createdAt';
 
-	function handleSort(sortBy: string) {
-		const newDirection =
-			currentSort.by === sortBy && currentSort.direction === 'asc' ? 'desc' : 'asc';
-		onSortChange?.(sortBy, newDirection);
+	let search = $state('');
+	let categoryId = $state('');
+	let sort: { key: SortKey; descending: boolean } = $state({ key: 'createdAt', descending: true });
+	let requestedPage = $state(1);
+
+	const collator = new Intl.Collator('cs', { numeric: true, sensitivity: 'base' });
+	const normalize = (text: string) =>
+		text
+			.normalize('NFD')
+			.replace(/\p{Diacritic}/gu, '')
+			.toLowerCase();
+
+	const filtered = $derived.by(() => {
+		const words = normalize(search).split(/\s+/).filter(Boolean);
+		return vault.credentials
+			.filter((item) => !categoryId || item.categoryIds.includes(categoryId))
+			.filter((item) => {
+				const text = normalize(`${item.title} ${item.username} ${item.url}`);
+				return words.every((word) => text.includes(word));
+			})
+			.sort((a, b) => collator.compare(a[sort.key], b[sort.key]) * (sort.descending ? -1 : 1));
+	});
+	const totalPages = $derived(Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
+	const page = $derived(Math.min(requestedPage, totalPages));
+	const visible = $derived(filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
+
+	function sortBy(key: SortKey) {
+		sort = { key, descending: sort.key === key ? !sort.descending : false };
+		requestedPage = 1;
 	}
 
-	function handleCategoryFilter(event: Event) {
-		const target = event.target as HTMLSelectElement;
-		const categoryId = target.value ? parseInt(target.value) : null;
-		onCategoryFilter?.(categoryId);
-	}
+	const categoryOf = (item: Credential) =>
+		vault.categories.find((category) => category.id === item.categoryIds[0]);
 
-	function handleDecrypt(id: string) {
-		onDecrypt?.(id);
-	}
-
-	function copyToClipboard(text: string) {
-		navigator.clipboard.writeText(text).catch((err) => {
-			console.error('Chyba při kopírování:', err);
-		});
-	}
-
-	function formatDate(dateString?: string): string {
-		if (!dateString) return '';
-		return new Date(dateString).toLocaleDateString('cs-CZ');
-	}
-
-	function getSortIcon(column: string) {
-		if (currentSort.by !== column) {
-			return '↕'; // Neutrální ikona
-		}
-		return currentSort.direction === 'asc' ? '↑' : '↓';
-	}
-
-	// Pagination helpers
-	function handlePageChange(page: number) {
-		if (page >= 1 && page <= totalPages) {
-			onPageChange?.(page);
+	function remove(item: Credential) {
+		if (confirm('Záznam nelze dešifrovat. Opravdu ho chcete smazat?')) {
+			vault.deleteCredential(item.id).catch(() => alert('Záznam se nepodařilo smazat'));
 		}
 	}
+
+	const headerClass =
+		'px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase';
 </script>
 
+{#snippet sortHeader(key: SortKey, label: string)}
+	<th
+		scope="col"
+		class={headerClass}
+		aria-sort={sort.key !== key ? 'none' : sort.descending ? 'descending' : 'ascending'}
+	>
+		<button type="button" class="cursor-pointer uppercase" onclick={() => sortBy(key)}>
+			{label}
+			<span class="text-gray-400" aria-hidden="true">
+				{sort.key !== key ? '↕' : sort.descending ? '↓' : '↑'}
+			</span>
+		</button>
+	</th>
+{/snippet}
+
 <div class="overflow-hidden bg-white shadow sm:rounded-md">
-	<!-- Ovládací panel pro filtrování a řazení -->
-	<div class="border-b border-gray-200 bg-gray-50 px-6 py-4">
-		<div class="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-			<div>
-				<h3 class="text-lg font-medium text-gray-900">
-					Hesla ({totalCount})
-				</h3>
-			</div>
-
-			<div class="flex flex-col gap-3 sm:flex-row">
-				<!-- Filtr podle kategorie -->
-				<div class="flex items-center gap-2">
-					<label for="category-filter" class="text-sm font-medium text-gray-700">
-						Kategorie:
-					</label>
-					<select
-						id="category-filter"
-						class="block w-40 rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 focus:outline-none sm:text-sm"
-						onchange={handleCategoryFilter}
-						value={currentCategoryFilter || ''}
-					>
-						<option value="">Všechny kategorie</option>
-						{#each categories as category (category.id)}
-							<option value={category.id}>{category.name}</option>
-						{/each}
-					</select>
-				</div>
-
-				<!-- Info o aktuálním řazení -->
-				{#if currentSort.by}
-					<div class="flex items-center gap-2 text-sm text-gray-600">
-						<span>Řazeno podle:</span>
-						<span class="font-medium">
-							{currentSort.by === 'title' ? 'Názvu' : 'Data vytvoření'}
-							({currentSort.direction === 'asc' ? 'vzestupně' : 'sestupně'})
-						</span>
-					</div>
-				{/if}
-			</div>
+	<div
+		class="flex flex-col justify-between gap-3 border-b border-gray-200 bg-gray-50 px-6 py-4 sm:flex-row sm:items-center"
+	>
+		<h2 class="text-lg font-medium text-gray-900">Hesla ({filtered.length})</h2>
+		<div class="flex flex-col gap-3 sm:flex-row">
+			<input
+				type="search"
+				placeholder="Hledat..."
+				aria-label="Hledat v heslech"
+				class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 focus:outline-none"
+				bind:value={search}
+				oninput={() => (requestedPage = 1)}
+			/>
+			<select
+				aria-label="Kategorie"
+				class="w-48 rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 focus:outline-none"
+				bind:value={categoryId}
+				onchange={() => (requestedPage = 1)}
+			>
+				<option value="">Všechny kategorie</option>
+				{#each vault.categories as category (category.id)}
+					<option value={category.id}>{category.name}</option>
+				{/each}
+			</select>
 		</div>
 	</div>
 
-	{#if loading}
-		<div class="flex justify-center py-12">
-			<div class="h-8 w-8 animate-spin rounded-full border-b-2 border-indigo-600"></div>
-		</div>
-	{:else if passwords.length === 0}
+	{#if visible.length === 0}
 		<div class="py-12 text-center">
-			<svg
-				class="mx-auto h-12 w-12 text-gray-400"
-				fill="none"
-				viewBox="0 0 24 24"
-				stroke="currentColor"
-			>
-				<path
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					stroke-width="2"
-					d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-				/>
-			</svg>
-			<h3 class="mt-2 text-sm font-medium text-gray-900">
-				{currentCategoryFilter ? 'Žádná hesla v této kategorii' : 'Žádná hesla'}
+			<h3 class="text-sm font-medium text-gray-900">
+				{search || categoryId ? 'Nic nenalezeno' : 'Žádná hesla'}
 			</h3>
 			<p class="mt-1 text-sm text-gray-500">
-				{currentCategoryFilter
-					? 'Zkuste vybrat jinou kategorii nebo přidat nové heslo.'
+				{search || categoryId
+					? 'Zkuste jiný výraz nebo kategorii.'
 					: 'Začněte přidáním prvního hesla.'}
 			</p>
 		</div>
@@ -180,260 +121,68 @@
 			<table class="min-w-full divide-y divide-gray-200">
 				<thead class="bg-gray-50">
 					<tr>
-						<th
-							scope="col"
-							class="cursor-pointer px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase hover:bg-gray-100"
-							onclick={() => handleSort('title')}
-						>
-							<div class="flex items-center gap-1">
-								Název
-								<span class="text-gray-400">{getSortIcon('title')}</span>
-							</div>
-						</th>
-						<th
-							scope="col"
-							class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase"
-						>
-							Uživatelské jméno
-						</th>
-						<th
-							scope="col"
-							class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase"
-						>
-							Heslo
-						</th>
-						<th
-							scope="col"
-							class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase"
-						>
-							Kategorie
-						</th>
-						<th
-							scope="col"
-							class="cursor-pointer px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase hover:bg-gray-100"
-							onclick={() => handleSort('created_at')}
-						>
-							<div class="flex items-center gap-1">
-								Vytvořeno
-								<span class="text-gray-400">{getSortIcon('created_at')}</span>
-							</div>
-						</th>
-						<th scope="col" class="relative px-6 py-3">
-							<span class="sr-only">Akce</span>
-						</th>
+						{@render sortHeader('title', 'Název')}
+						<th scope="col" class={headerClass}>Uživatelské jméno</th>
+						<th scope="col" class={headerClass}>Heslo</th>
+						<th scope="col" class={headerClass}>Kategorie</th>
+						{@render sortHeader('createdAt', 'Vytvořeno')}
+						<th scope="col" class={headerClass}><span class="sr-only">Akce</span></th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-gray-200 bg-white">
-					{#each passwords as password (password.id)}
+					{#each visible as item (`${item.id}:${item.version}`)}
+						{const category = $derived(categoryOf(item))}
 						<tr class="hover:bg-gray-50">
 							<td class="px-6 py-4 whitespace-nowrap">
-								<div class="flex items-center gap-1">
-									{#if toSafeUrl(password.url)}
-										<button
-											type="button"
-											onclick={() => openSafeUrl(password.url!)}
-											class="cursor-pointer text-sm font-medium text-blue-600 hover:text-blue-800"
-											title="Otevřít URL"
-										>
-											{password.name}
-										</button>
-										<div class="icon-sm-lblue"><MdLink /></div>
-									{:else}
-										<span class="text-sm font-medium text-gray-900">
-											{password.name}
-										</span>
-									{/if}
-								</div>
-								{#if password.url}
-									<div class="max-w-xs truncate text-sm text-gray-500">
-										{password.url}
+								<TitleLink title={item.title} url={item.url} />
+							</td>
+							<td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
+								{#if item.username}
+									<div class="flex items-center gap-2">
+										<span class="font-mono">{item.username}</span>
+										<CopyButton label="Kopírovat uživatelské jméno" value={item.username} />
 									</div>
 								{/if}
 							</td>
 							<td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
-								<div class="flex items-center gap-2">
-									<span class="font-mono">{password.username}</span>
-									<button
-										type="button"
-										onclick={() => copyToClipboard(password.username)}
-										class="text-gray-400 hover:text-gray-600"
-										title="Kopírovat uživatelské jméno"
-										aria-label="Kopírovat uživatelské jméno"
-									>
-										<svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-											<path
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												stroke-width="2"
-												d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-											/>
-										</svg>
-									</button>
-								</div>
-							</td>
-							<td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
-								{#if decryptedPasswordIds.has(password.id)}
-									<div class="flex items-center gap-2">
-										<span class="rounded bg-gray-100 px-2 py-1 font-mono text-sm">
-											{password.decryptedPassword}
-										</span>
-										<button
-											type="button"
-											onclick={() => copyToClipboard(password.decryptedPassword!)}
-											class="text-gray-400 hover:text-gray-600"
-											title="Kopírovat heslo"
-											aria-label="Kopírovat heslo"
-										>
-											<svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-												<path
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													stroke-width="2"
-													d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-												/>
-											</svg>
-										</button>
-										<Button
-											variant="secondary"
-											size="sm"
-											onclick={() => handleDecrypt(password.id)}
-										>
-											Skrýt
-										</Button>
-									</div>
-								{:else}
-									<div class="flex items-center gap-2">
-										<span class="font-mono text-gray-400">•••••••••</span>
-										<Button
-											variant="secondary"
-											size="sm"
-											onclick={() => handleDecrypt(password.id)}
-										>
-											Zobrazit
-										</Button>
-									</div>
+								{#if !item.broken}
+									<SecretCell reveal={() => vault.revealPassword(item)} />
 								{/if}
 							</td>
-							<td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
-								{#if password.category}
+							<td class="px-6 py-4 text-sm whitespace-nowrap">
+								{#if category}
 									<span
 										class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium text-white"
-										style="background-color: {password.category.color}"
+										style="background-color: {getSafeColor(category.color)}"
 									>
-										{password.category.name}
+										{category.name}
 									</span>
 								{:else}
 									<span class="text-gray-400">Bez kategorie</span>
 								{/if}
 							</td>
 							<td class="px-6 py-4 text-sm whitespace-nowrap text-gray-500">
-								{formatDate(password.created_at)}
+								{formatDate(item.createdAt)}
 							</td>
 							<td class="px-6 py-4 text-right text-sm font-medium whitespace-nowrap">
-								<div class="flex items-center gap-2">
-									<Button variant="secondary" size="sm" onclick={() => onEdit?.(password.id)}>
-										Upravit
-									</Button>
-									{#if onShare}
-										<Button variant="secondary" size="sm" onclick={() => onShare?.(password.id)}>
+								{#if item.broken}
+									<Button variant="danger" size="sm" onclick={() => remove(item)}>Smazat</Button>
+								{:else}
+									<div class="flex items-center gap-2">
+										<Button variant="secondary" size="sm" onclick={() => onEdit(item)}>
+											Upravit
+										</Button>
+										<Button variant="secondary" size="sm" onclick={() => onShare(item)}>
 											Sdílet
 										</Button>
-									{/if}
-								</div>
+									</div>
+								{/if}
 							</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
 		</div>
-
-		<!-- Pagination -->
-		{#if totalPages > 1}
-			<div
-				class="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6"
-			>
-				<div class="flex flex-1 justify-between sm:hidden">
-					<!-- Mobile pagination -->
-					<Button
-						variant="secondary"
-						onclick={() => handlePageChange(currentPage - 1)}
-						disabled={currentPage <= 1}
-					>
-						Předchozí
-					</Button>
-					<Button
-						variant="secondary"
-						onclick={() => handlePageChange(currentPage + 1)}
-						disabled={currentPage >= totalPages}
-					>
-						Další
-					</Button>
-				</div>
-				<div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
-					<div>
-						<p class="text-sm text-gray-700">
-							Stránka <span class="font-medium">{currentPage}</span> z
-							<span class="font-medium">{totalPages}</span>
-						</p>
-					</div>
-					<div>
-						<nav
-							class="relative z-0 inline-flex -space-x-px rounded-md shadow-sm"
-							aria-label="Pagination"
-						>
-							<!-- Previous button -->
-							<button
-								onclick={() => handlePageChange(currentPage - 1)}
-								disabled={currentPage <= 1}
-								class="relative inline-flex items-center rounded-l-md border border-gray-300 bg-white px-2 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-							>
-								<span class="sr-only">Předchozí</span>
-								<svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-									<path
-										fill-rule="evenodd"
-										d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-										clip-rule="evenodd"
-									/>
-								</svg>
-							</button>
-
-							<!-- Page numbers -->
-							{#each Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-								const startPage = Math.max(1, currentPage - 2);
-								const endPage = Math.min(totalPages, startPage + 4);
-								const adjustedStartPage = Math.max(1, endPage - 4);
-								return adjustedStartPage + i;
-							}).filter((page) => page <= totalPages) as page (page)}
-								<button
-									onclick={() => handlePageChange(page)}
-									class="relative inline-flex items-center border px-4 py-2 text-sm font-medium {page ===
-									currentPage
-										? 'z-10 border-indigo-500 bg-indigo-50 text-indigo-600'
-										: 'border-gray-300 bg-white text-gray-500 hover:bg-gray-50'}"
-								>
-									{page}
-								</button>
-							{/each}
-
-							<!-- Next button -->
-							<button
-								onclick={() => handlePageChange(currentPage + 1)}
-								disabled={currentPage >= totalPages}
-								class="relative inline-flex items-center rounded-r-md border border-gray-300 bg-white px-2 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-							>
-								<span class="sr-only">Další</span>
-								<svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-									<path
-										fill-rule="evenodd"
-										d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-										clip-rule="evenodd"
-									/>
-								</svg>
-							</button>
-						</nav>
-					</div>
-				</div>
-			</div>
-		{/if}
+		<Pagination {page} {totalPages} onChange={(next) => (requestedPage = next)} />
 	{/if}
 </div>

@@ -1,3 +1,5 @@
+import { AppError } from './errors.ts';
+
 /**
  * Vrátí adresu, kterou je bezpečné otevřít, nebo null.
  * Adresy pocházejí i od jiných uživatelů (sdílení), proto jsou povoleny jen http a https.
@@ -24,7 +26,7 @@ export function toSafeUrl(input: string | null | undefined): string | null {
 export function normalizeUrl(input: string | null | undefined): string | null {
 	if (!input?.trim()) return null;
 	const url = toSafeUrl(input);
-	if (!url) throw new Error('Neplatná adresa URL. Povoleny jsou jen adresy http a https.');
+	if (!url) throw new AppError('Neplatná adresa URL. Povoleny jsou jen adresy http a https.');
 	return url;
 }
 

@@ -1,111 +1,56 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
-	import '../../../app.css';
-	import { onMount, onDestroy } from 'svelte';
+	import { type Snippet, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { authUser, AuthStore } from '#lib/stores/auth.js';
+	import LockScreen from '#lib/components/forms/LockScreen.svelte';
 	import Navigation from '#lib/components/layout/Navigation.svelte';
-	import ReauthModal from '#lib/components/modals/ReauthModal.svelte';
-	import { reauthManager } from '#lib/services/reauth-manager.ts';
+	import Button from '#lib/components/ui/Button.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
+	import { session } from '#lib/session.svelte.ts';
+	import { vault } from '#lib/vault.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 
-	// Reaktivní store pro re-auth modal
-	let showReauthModal = $state(false);
-	let isReauthInProgress = $state(false);
-
-	// Unsubscribe funkce
-	let unsubscribeModal: (() => void) | null = null;
-	let unsubscribeProgress: (() => void) | null = null;
-
-	onMount(() => {
-		AuthStore.initialize();
-
-		if (!$authUser.isLoggedIn) {
-			goto('/login');
-			return;
-		}
-
-		// Subscribe na store změny pro re-auth
-		unsubscribeModal = reauthManager.showReauthModal.subscribe((value) => {
-			showReauthModal = value;
-		});
-
-		unsubscribeProgress = reauthManager.isReauthInProgress.subscribe((value) => {
-			isReauthInProgress = value;
-		});
-
-		// Spustíme monitoring šifrovacího klíče
-		reauthManager.startMonitoring();
-	});
-
-	onDestroy(() => {
-		// Cleanup subscriptions
-		if (unsubscribeModal) {
-			unsubscribeModal();
-		}
-		if (unsubscribeProgress) {
-			unsubscribeProgress();
-		}
-
-		// Zastavíme monitoring
-		reauthManager.stopMonitoring();
-	});
-
-	// Reagujeme na změny přihlášení
 	$effect(() => {
-		if ($authUser.isLoggedIn) {
-			reauthManager.startMonitoring();
-		} else {
-			reauthManager.stopMonitoring();
-		}
+		if (session.status === 'anonymous') goto('/login', { replace: true });
+		if (session.status === 'unlocked') untrack(() => vault.load());
 	});
-
-	// Přidáme reaktivní klíč pro vynutění re-renderu
-	let childrenKey = $state(0);
-
-	function handleReauthSuccess() {
-		reauthManager.onReauthSuccess();
-
-		// Vynutíme re-render children incrementováním klíče
-		childrenKey++;
-	}
-
-	function handleReauthTimeout() {
-		reauthManager.onReauthTimeout();
-	}
 </script>
 
 <svelte:head>
 	<title>Dashboard - PassOwl</title>
 </svelte:head>
 
-<Navigation />
+{#if session.status === 'locked'}
+	<LockScreen />
+{:else if session.status === 'unlocked'}
+	<Navigation />
 
-<main class="mx-auto max-w-7xl py-6 sm:px-6 lg:px-8">
-	<div class="px-4 py-6 sm:px-0">
-		{#key childrenKey}
-			{@render children()}
-		{/key}
-	</div>
-</main>
-
-<!-- Re-auth modal -->
-<ReauthModal
-	open={showReauthModal}
-	onSuccess={handleReauthSuccess}
-	onTimeout={handleReauthTimeout}
-	timeoutMinutes={10}
-/>
-
-<!-- Optional: Overlay při re-autentizaci -->
-{#if isReauthInProgress && !showReauthModal}
-	<div class="bg-opacity-50 fixed inset-0 z-40 flex items-center justify-center bg-black">
-		<div class="mx-4 max-w-sm rounded-lg bg-white p-6">
-			<div class="flex items-center">
-				<div class="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"></div>
-				<span class="ml-3 text-gray-900">Ověřování...</span>
+	<main class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+		{#if vault.error}
+			<div class="mb-6 space-y-3">
+				<ErrorMessage message={vault.error} />
+				<Button variant="secondary" onclick={() => vault.load()}>Zkusit znovu</Button>
 			</div>
+		{/if}
+		{#if vault.loaded}
+			{@render children()}
+		{:else if !vault.error}
+			<div class="flex items-center justify-center py-12" role="status">
+				<div class="h-8 w-8 animate-spin rounded-full border-b-2 border-indigo-600"></div>
+				<span class="ml-3 text-gray-600">Dešifrování trezoru...</span>
+			</div>
+		{/if}
+	</main>
+
+	{#if session.secondsToLock > 0}
+		<div
+			class="fixed right-4 bottom-4 z-50 rounded-lg border border-yellow-300 bg-yellow-50 p-4 text-sm text-yellow-900 shadow-lg"
+			role="alert"
+		>
+			<p class="mb-2">
+				Pro nečinnost se trezor zamkne za {session.secondsToLock} s. Neuložené změny se ztratí.
+			</p>
+			<Button size="sm">Pokračovat v práci</Button>
 		</div>
-	</div>
+	{/if}
 {/if}

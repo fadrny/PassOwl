@@ -89,8 +89,6 @@ class UserKeys(FromRow):
     encryption_public_key: str
     signing_public_key: str
     encrypted_private_keys: str
-    contacts: str
-    contacts_version: int
 
 
 class Token(BaseModel):

@@ -26,8 +26,6 @@ export default ts.config(
 			'no-undef': 'off',
 			// The app is always served from the domain root
 			'svelte/no-navigation-without-resolve': 'off',
-			// TODO phase 2: the vault store replaces these reassigned maps
-			'svelte/prefer-svelte-reactivity': 'off',
 			'no-console': ['error', { allow: ['warn', 'error'] }]
 		}
 	},

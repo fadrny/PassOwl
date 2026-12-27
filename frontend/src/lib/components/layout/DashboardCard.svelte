@@ -1,16 +1,24 @@
 <script lang="ts">
 	import Button from '../ui/Button.svelte';
+	import { plural } from '#lib/utils/format.ts';
 
 	interface Props {
 		title: string;
 		description: string;
 		buttonText: string;
-		count?: number | null;
-		loading?: boolean;
+		count: number;
 		onclick?: () => void;
 	}
 
-	let { title, description, buttonText, count = null, loading = false, onclick }: Props = $props();
+	let { title, description, buttonText, count, onclick }: Props = $props();
+
+	const unit = $derived(
+		title.includes('Hesla')
+			? plural(count, 'heslo', 'hesla', 'hesel')
+			: title.includes('poznámky')
+				? plural(count, 'poznámka', 'poznámky', 'poznámek')
+				: plural(count, 'kategorie', 'kategorie', 'kategorií')
+	);
 </script>
 
 <div class="overflow-hidden rounded-lg bg-white shadow">
@@ -69,45 +77,8 @@
 					</dt>
 					<dd class="flex items-center">
 						<div class="text-lg font-medium text-gray-900">
-							{#if loading}
-								<div class="flex animate-pulse space-x-4">
-									<div class="h-6 w-12 rounded bg-gray-200"></div>
-								</div>
-							{:else if count !== null}
-								{count}
-								{#if count === 1}
-									{#if title.includes('Hesla')}
-										heslo
-									{:else if title.includes('poznámky')}
-										poznámka
-									{:else if title.includes('Kategorie')}
-										kategorie
-									{:else}
-										položka
-									{/if}
-								{:else if count >= 2 && count <= 4}
-									{#if title.includes('Hesla')}
-										hesla
-									{:else if title.includes('poznámky')}
-										poznámky
-									{:else if title.includes('Kategorie')}
-										kategorie
-									{:else}
-										položky
-									{/if}
-								{:else if title.includes('Hesla')}
-									hesel
-								{:else if title.includes('poznámky')}
-									poznámek
-								{:else if title.includes('Kategorie')}
-									kategorií
-								{:else}
-									položek
-								{/if}
-							{:else}
-								<!-- Placeholder když nejsou statistiky dostupné -->
-								<span class="text-gray-400">—</span>
-							{/if}
+							{count}
+							{unit}
 						</div>
 					</dd>
 				</dl>

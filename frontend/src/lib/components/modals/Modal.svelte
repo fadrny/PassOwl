@@ -25,6 +25,8 @@
 		footer
 	}: Props = $props();
 
+	const titleId = $props.id();
+
 	const sizeClasses = {
 		sm: 'max-w-sm',
 		md: 'max-w-md',
@@ -32,56 +34,44 @@
 		xl: 'max-w-xl'
 	};
 
-	function handleBackdropClick(event: MouseEvent) {
-		if (closeOnBackdrop && event.target === event.currentTarget) {
-			onClose();
-		}
+	let pressedBackdrop = false;
+
+	/** Nativní dialog drží fokus uvnitř a zbytek stránky znepřístupní. */
+	function showModal(dialog: HTMLDialogElement) {
+		dialog.showModal();
+		return () => dialog.close();
 	}
 
-	function handleKeydown(event: KeyboardEvent) {
-		if (closeOnEscape && event.key === 'Escape') {
-			onClose();
-		}
+	function handleCancel(event: Event) {
+		event.preventDefault();
+		if (closeOnEscape) onClose();
 	}
 
-	function handleBackdropKeydown(event: KeyboardEvent) {
-		if (
-			closeOnBackdrop &&
-			event.target === event.currentTarget &&
-			(event.key === 'Enter' || event.key === ' ')
-		) {
-			event.preventDefault();
-			onClose();
-		}
+	function handleClick(event: MouseEvent) {
+		// Tah myší z formuláře ven (označení textu) okno nezavře
+		if (closeOnBackdrop && pressedBackdrop && event.target === event.currentTarget) onClose();
 	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
 {#if open}
-	<!-- Backdrop -->
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur"
-		onclick={handleBackdropClick}
-		onkeydown={handleBackdropKeydown}
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby={title ? 'modal-title' : undefined}
-		tabindex="-1"
+	<!-- Klávesnice zavírá dialog přes událost cancel -->
+	<dialog
+		{@attach showModal}
+		class="m-auto w-full bg-transparent p-4 backdrop:bg-gray-900/20 backdrop:backdrop-blur {sizeClasses[
+			size
+		]}"
+		aria-labelledby={title ? titleId : undefined}
+		oncancel={handleCancel}
+		onpointerdown={(event) => (pressedBackdrop = event.target === event.currentTarget)}
+		onclick={handleClick}
 	>
-		<!-- Modal Content -->
-		<div
-			class="rounded-lg bg-white shadow-xl {sizeClasses[size]} max-h-[90vh] w-full overflow-y-auto"
-			onclick={(e) => e.stopPropagation()}
-			onkeydown={(e) => e.stopPropagation()}
-			role="presentation"
-		>
+		<div class="rounded-lg bg-white shadow-xl">
 			<!-- Header -->
 			{#if title || showCloseButton}
 				<div class="border-b border-gray-200 px-6 py-4">
 					<div class="flex items-center justify-between">
 						{#if title}
-							<h2 id="modal-title" class="text-lg font-semibold text-gray-900">
+							<h2 id={titleId} class="text-lg font-semibold text-gray-900">
 								{title}
 							</h2>
 						{/if}
@@ -118,5 +108,5 @@
 				</div>
 			{/if}
 		</div>
-	</div>
+	</dialog>
 {/if}

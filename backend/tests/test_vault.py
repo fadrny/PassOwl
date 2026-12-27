@@ -183,8 +183,6 @@ def test_contacts_are_versioned(alice):
     assert alice.put("/users/me/contacts", json=body).json() == {"contacts": envelope("more"), "version": 2}
     assert alice.get("/users/me/contacts").json()["version"] == 2
     assert alice.put("/users/me/contacts", json=body).status_code == 409
-    alice.login()
-    assert alice.session["keys"]["contacts"] == envelope("more")
 
 
 def test_changes_are_audited(alice, bob, db):

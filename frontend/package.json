@@ -11,13 +11,15 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write .",
-		"generate-api": "npx swagger-typescript-api@13.1.0 generate -p http://localhost:8000/openapi.json -o ./src/lib/services -n api.ts",
+		"generate-api": "swagger-typescript-api generate -p http://localhost:8000/openapi.json -o ./src/lib/services -n api.ts && prettier --write src/lib/services/api.ts",
 		"lint": "prettier --check . && eslint .",
-		"test": "vitest run"
+		"test": "vitest run",
+		"test:e2e": "playwright test"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^2",
 		"@eslint/js": "^9.18.0",
+		"@playwright/test": "^1.66.1",
 		"@sveltejs/adapter-vercel": "^7.0.0",
 		"@sveltejs/kit": "^3.0.0",
 		"@sveltejs/load-config": "^0.2.2",
@@ -25,6 +27,9 @@
 		"@tailwindcss/forms": "^0.5.9",
 		"@tailwindcss/vite": "^4.0.0",
 		"@types/node": "^22.15.26",
+		"@zxcvbn-ts/core": "^4.3.0",
+		"@zxcvbn-ts/language-common": "^4.2.0",
+		"@zxcvbn-ts/language-cs": "^4.1.2",
 		"eslint": "^9.39.0",
 		"eslint-config-prettier": "^10.0.1",
 		"eslint-plugin-svelte": "^3.0.0",

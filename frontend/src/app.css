@@ -32,3 +32,8 @@
 	height: 14px;
 	display: inline-block;
 }
+
+/* Edge přidává vlastní tlačítko, aplikace už jedno má */
+input::-ms-reveal {
+	display: none;
+}

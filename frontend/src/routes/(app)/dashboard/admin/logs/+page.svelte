@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { AuditManager } from '#lib/services/audit-manager.ts';
+	import { api } from '#lib/services/api-client.ts';
+	import { errorMessage } from '#lib/utils/errors.ts';
 	import type { AuditLog } from '#lib/services/api.ts';
 	import PageHeader from '#lib/components/layout/PageHeader.svelte';
 	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
@@ -14,7 +15,6 @@
 	let loadMoreTrigger: HTMLDivElement | null = $state(null);
 
 	// Pagination
-	let currentPage = $state(0);
 	const pageSize = 50;
 
 	// Intersection Observer pro infinity scroll
@@ -54,52 +54,30 @@
 
 	async function loadFirstPage() {
 		initialLoading = true;
-		error = null;
 		logs = [];
-		currentPage = 0;
-		hasMoreLogs = true;
-
-		await loadLogsPage(0);
+		await loadPage();
 		initialLoading = false;
 	}
 
 	async function loadMoreLogs() {
 		if (!hasMoreLogs || loading) return;
-
 		loading = true;
-		const nextPage = currentPage + 1;
-		await loadLogsPage(nextPage);
+		await loadPage();
 		loading = false;
 	}
 
-	async function loadLogsPage(page: number) {
+	async function loadPage() {
+		error = null;
 		try {
-			const skip = page * pageSize;
-			const result = await AuditManager.getAuditLogs({ skip, limit: pageSize });
-
-			if (result.error) {
-				if (page === 0) {
-					error = result.error.detail;
-				}
-				return;
-			}
-
-			const newLogs = result.data || [];
-
-			if (page === 0) {
-				logs = newLogs;
-			} else {
-				logs = [...logs, ...newLogs];
-			}
-
-			currentPage = page;
-			// Pokud je počet vrácených logů menší než pageSize, nejsou už další
-			hasMoreLogs = newLogs.length === pageSize;
+			const { data } = await api.admin.listAuditLogs({
+				limit: pageSize,
+				before_id: logs.at(-1)?.id
+			});
+			logs = [...logs, ...data];
+			hasMoreLogs = data.length === pageSize;
 		} catch (err) {
-			console.error('Error loading logs page:', err);
-			if (page === 0) {
-				error = 'Nepodařilo se načíst audit logy';
-			}
+			error = errorMessage(err, 'Nepodařilo se načíst audit logy');
+			hasMoreLogs = false;
 		}
 	}
 
@@ -201,9 +179,6 @@
 											{formatDate(log.created_at)}
 										</span>
 									</div>
-									{#if log.details}
-										<p class="mt-1 text-sm text-gray-600">{log.details}</p>
-									{/if}
 								</div>
 							</div>
 						</div>
