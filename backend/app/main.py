@@ -5,15 +5,17 @@ from sqlalchemy.exc import IntegrityError
 
 from .body_limit import BodyLimitMiddleware
 from .config import get_settings
-from .database import Base, engine
-from .routers import admin, auth, categories, credentials, secure_notes, sharing, users
+from .routers import admin, auth, credentials, items, shares, users
 
 MAX_BODY_BYTES = 2 * 1024 * 1024
 
-# Create database tables
-Base.metadata.create_all(bind=engine)
-
-app = FastAPI(title="PassOwl API", description="Backend pro aplikaci PassOwl", version="1.1.0")
+app = FastAPI(
+    title="PassOwl API",
+    description="Backend pro aplikaci PassOwl. Obsah trezoru přijímá jen zašifrovaný.",
+    version="2.0.0",
+    # Plain function names keep the generated frontend client readable
+    generate_unique_id_function=lambda route: route.name,
+)
 
 app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_BODY_BYTES)
 # Added last so it is outermost and error responses carry CORS headers too.
@@ -33,8 +35,10 @@ def integrity_error(_request: Request, _error: IntegrityError):
     return JSONResponse({"detail": "This record already exists"}, status_code=409)
 
 
-for module in (auth, users, credentials, secure_notes, categories, admin, sharing):
+for module in (auth, users, credentials, shares, admin):
     app.include_router(module.router)
+app.include_router(items.notes)
+app.include_router(items.categories)
 
 
 @app.get("/")

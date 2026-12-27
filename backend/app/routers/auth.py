@@ -1,86 +1,82 @@
-from typing import Annotated
+from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import auth, crud, database, schemas, throttle
+from .. import audit, auth, database, schemas, throttle
 
-router = APIRouter(prefix="/auth", tags=["authentication"])
+router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.get("/salts", response_model=schemas.UserSalts)
-def get_user_salts(
-    request: Request,
-    username: Annotated[str, Query(max_length=64)],
-    db: Session = Depends(database.get_db)
+def find_user(db: Session, username: str) -> database.User | None:
+    return db.scalar(select(database.User).where(database.User.username == username))
+
+
+@router.get("/kdf", response_model=schemas.KdfParams)
+def get_kdf_params(
+    request: Request, username: schemas.LookupUsername, db: Session = Depends(database.get_db)
 ):
-    """Get user's salts for login process - public endpoint"""
+    """What the browser needs to derive keys from the master password."""
     throttle.hit(db, throttle.SALTS_PER_IP, throttle.client_ip(request))
-    user = crud.get_user_by_username(db, username=username)
-    if not user:
-        return schemas.UserSalts(
-            login_salt=auth.fake_salt(username, "login"),
-            encryption_salt=auth.fake_salt(username, "encryption")
-        )
-    return schemas.UserSalts(login_salt=user.login_salt, encryption_salt=user.encryption_salt)
+    user = find_user(db, username)
+    if user:
+        return schemas.KdfParams(kdf_salt=user.kdf_salt, kdf_iterations=user.kdf_iterations)
+    return schemas.KdfParams(kdf_salt=auth.fake_salt(username), kdf_iterations=schemas.MIN_KDF_ITERATIONS)
 
 
-@router.post("/register", response_model=schemas.User)
-def register_user(
-    request: Request, user: schemas.UserCreate, db: Session = Depends(database.get_db)
-):
+@router.post("/register", response_model=schemas.User, status_code=status.HTTP_201_CREATED)
+def register(request: Request, data: schemas.UserCreate, db: Session = Depends(database.get_db)):
     throttle.hit(db, throttle.REGISTER_PER_IP, throttle.client_ip(request))
-    if crud.get_user_by_username(db, username=user.username):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Username already registered"
-        )
+    if find_user(db, data.username):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Username already registered")
 
-    db_user = crud.create_user(db=db, user=user)
-
-    crud.create_audit_log(
-        db=db,
-        user_id=db_user.id,
-        action="USER_REGISTERED",
-        resource_type="user",
-        resource_id=str(db_user.id)
-    )
-
-    return db_user
+    user = database.User(**data.model_dump(exclude={"auth_key"}), auth_hash=auth.hash_auth_key(data.auth_key))
+    user.roles = [db.scalars(select(database.Role).where(database.Role.name == "user")).one()]
+    db.add(user)
+    db.flush()
+    audit.record(db, user.id, "USER_REGISTERED", "user", user.id)
+    db.commit()
+    return user
 
 
-@router.post("/login", response_model=schemas.Token)
-def login_user(
-    request: Request,
-    user_credentials: schemas.UserLogin,
-    db: Session = Depends(database.get_db)
-):
+@router.post("/login", response_model=schemas.Session)
+def login(request: Request, data: schemas.UserLogin, db: Session = Depends(database.get_db)):
     ip = throttle.client_ip(request)
     throttle.hit(db, throttle.LOGIN_PER_IP, ip)
-    throttle.hit(db, throttle.LOGIN_PER_USER_AND_IP, user_credentials.username, ip)
+    throttle.hit(db, throttle.LOGIN_PER_USER_AND_IP, data.username, ip)
 
-    user = crud.get_user_by_username(db, user_credentials.username)
-    if not auth.authenticate_user(user, user_credentials.login_password_hash):
+    user = find_user(db, data.username)
+    if not auth.verify_auth_key(user, data.auth_key):
         # The typed name is not stored, people sometimes type their password there
-        crud.create_audit_log(
-            db=db,
-            user_id=user.id if user else None,
-            action="LOGIN_FAILED",
-            resource_type="user"
-        )
+        audit.record(db, user.id if user else None, "LOGIN_FAILED", "user")
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    throttle.clear(db, throttle.LOGIN_PER_USER_AND_IP, user_credentials.username, ip)
-    crud.create_audit_log(
-        db=db,
-        user_id=user.id,
-        action="LOGIN_SUCCESS",
-        resource_type="user",
-        resource_id=str(user.id)
-    )
+    throttle.clear(db, throttle.LOGIN_PER_USER_AND_IP, data.username, ip)
+    audit.record(db, user.id, "LOGIN_SUCCESS", "user", user.id)
+    db.commit()
+    return schemas.Session(**auth.create_token(user).model_dump(), user=user, keys=user)
 
-    return {"access_token": auth.create_access_token(user.username), "token_type": "bearer"}
+
+@router.post("/renew", response_model=schemas.Token)
+def renew(
+    payload: dict = Depends(auth.get_token_payload),
+    user: database.User = Depends(auth.get_current_user),
+):
+    """A fresh token for an active user, within the maximum session length."""
+    return auth.create_token(user, datetime.fromtimestamp(payload["auth_time"], timezone.utc))
+
+
+@router.post("/logout-everywhere", status_code=status.HTTP_204_NO_CONTENT)
+def logout_everywhere(
+    user: database.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)
+):
+    user.token_version = database.User.token_version + 1
+    audit.record(db, user.id, "SESSIONS_REVOKED", "user", user.id)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

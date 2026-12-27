@@ -1,0 +1,29 @@
+"""Per-user storage limits, so one account cannot fill the database."""
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .database import Credential, PasswordCategory, SecureNote, User
+
+MAX_ITEMS = {Credential: 5000, SecureNote: 2000, PasswordCategory: 200}
+MAX_NOTES_BYTES = 20 * 1024 * 1024
+MAX_SHARES_PER_CREDENTIAL = 50
+
+
+def _full(what: str) -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, f"Limit reached: {what}")
+
+
+def check_new_item(db: Session, user: User, model) -> None:
+    # Locking the user makes parallel requests of one user count one after another
+    db.execute(select(User.id).where(User.id == user.id).with_for_update())
+    count = db.scalar(select(func.count()).select_from(model).where(model.user_id == user.id))
+    if count >= MAX_ITEMS[model]:
+        raise _full(f"{MAX_ITEMS[model]} items")
+
+
+def check_notes_size(db: Session, user: User) -> None:
+    """Call after flushing the change, before the commit."""
+    size = db.scalar(select(func.sum(func.octet_length(SecureNote.data))).where(SecureNote.user_id == user.id))
+    if (size or 0) > MAX_NOTES_BYTES:
+        raise _full("storage for notes")
