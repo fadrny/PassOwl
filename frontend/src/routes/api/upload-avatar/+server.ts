@@ -48,14 +48,24 @@ function upload(bytes: Uint8Array, userId: number): Promise<string> {
 	});
 }
 
-export const POST: RequestHandler = async ({ request, fetch }) => {
+function configure(): boolean {
 	if (
 		!SECRET_CLOUDINARY_CLOUD_NAME ||
 		!SECRET_CLOUDINARY_API_KEY ||
 		!SECRET_CLOUDINARY_API_SECRET
 	) {
-		return fail(503, 'Nahrávání obrázků není nastaveno');
+		return false;
 	}
+	cloudinary.config({
+		cloud_name: SECRET_CLOUDINARY_CLOUD_NAME,
+		api_key: SECRET_CLOUDINARY_API_KEY,
+		api_secret: SECRET_CLOUDINARY_API_SECRET
+	});
+	return true;
+}
+
+export const POST: RequestHandler = async ({ request, fetch }) => {
+	if (!configure()) return fail(503, 'Nahrávání obrázků není nastaveno');
 
 	try {
 		const userId = await getUserId(request, fetch);
@@ -72,14 +82,28 @@ export const POST: RequestHandler = async ({ request, fetch }) => {
 		const bytes = new Uint8Array(await file.arrayBuffer());
 		if (!isAllowedImage(bytes)) return fail(400, 'Povoleny jsou pouze obrázky PNG, JPEG a WebP');
 
-		cloudinary.config({
-			cloud_name: SECRET_CLOUDINARY_CLOUD_NAME,
-			api_key: SECRET_CLOUDINARY_API_KEY,
-			api_secret: SECRET_CLOUDINARY_API_SECRET
-		});
 		return Response.json({ url: await upload(bytes, userId) });
 	} catch (error) {
 		console.error('Avatar upload failed:', error instanceof Error ? error.message : error);
 		return fail(500, 'Chyba při nahrávání obrázku');
+	}
+};
+
+/** Smaže obrázek přihlášeného uživatele, volá se před smazáním účtu. */
+export const DELETE: RequestHandler = async ({ request, fetch }) => {
+	if (!configure()) return fail(503, 'Obrázky nejsou nastaveny');
+
+	try {
+		const userId = await getUserId(request, fetch);
+		if (userId === null) return fail(401, 'Nejste přihlášeni');
+
+		const { result } = await cloudinary.uploader.destroy(`passowl/avatars/avatar_${userId}`, {
+			invalidate: true
+		});
+		if (result !== 'ok' && result !== 'not found') return fail(502, 'Obrázek se nepodařilo smazat');
+		return new Response(null, { status: 204 });
+	} catch (error) {
+		console.error('Avatar deletion failed:', error instanceof Error ? error.message : error);
+		return fail(500, 'Obrázek se nepodařilo smazat');
 	}
 };

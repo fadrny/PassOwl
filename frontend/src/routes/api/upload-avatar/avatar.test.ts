@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const uploads = vi.hoisted(() => [] as { public_id: string }[]);
+const deleted = vi.hoisted(() => [] as string[]);
 vi.mock('$app/env/public', () => ({ PUBLIC_API_URL: 'https://api.example' }));
 vi.mock('$app/env/private', () => ({
 	SECRET_CLOUDINARY_CLOUD_NAME: 'demo',
@@ -11,6 +12,10 @@ vi.mock('cloudinary', () => ({
 	v2: {
 		config: () => {},
 		uploader: {
+			destroy: async (id: string) => {
+				deleted.push(id);
+				return { result: 'ok' };
+			},
 			upload_stream: (
 				options: { public_id: string },
 				done: (error: null, result: object) => void
@@ -24,7 +29,7 @@ vi.mock('cloudinary', () => ({
 	}
 }));
 
-const { POST } = await import('./+server.ts');
+const { DELETE, POST } = await import('./+server.ts');
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
 
 async function post(content: Uint8Array | string, token?: string) {
@@ -41,6 +46,22 @@ async function post(content: Uint8Array | string, token?: string) {
 			: new Response('', { status: 401 });
 	return POST({ request, fetch } as unknown as Parameters<typeof POST>[0]);
 }
+
+it('deletes only the avatar of the signed-in user', async () => {
+	const remove = (token: string) => {
+		const request = new Request('https://app.example/api/upload-avatar', {
+			method: 'DELETE',
+			headers: { authorization: `Bearer ${token}` }
+		});
+		const fetch = async () =>
+			token === 'good' ? Response.json({ id: 7 }) : new Response('', { status: 401 });
+		return DELETE({ request, fetch } as unknown as Parameters<typeof DELETE>[0]);
+	};
+	expect((await remove('forged')).status).toBe(401);
+	expect(deleted).toEqual([]);
+	expect((await remove('good')).status).toBe(204);
+	expect(deleted).toEqual(['passowl/avatars/avatar_7']);
+});
 
 describe('avatar upload', () => {
 	beforeEach(() => void (uploads.length = 0));

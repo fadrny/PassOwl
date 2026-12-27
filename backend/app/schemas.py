@@ -70,6 +70,19 @@ class UserLogin(BaseModel):
     auth_key: AuthKey
 
 
+class PasswordChange(BaseModel):
+    """New login key and the same vault key, wrapped by the new master password."""
+    current_auth_key: AuthKey
+    auth_key: AuthKey
+    kdf_salt: Salt
+    kdf_iterations: Annotated[int, Field(ge=MIN_KDF_ITERATIONS, le=10_000_000)]
+    wrapped_vault_key: SmallEnvelope
+
+
+class AccountDelete(BaseModel):
+    auth_key: AuthKey
+
+
 class Role(FromRow):
     id: int
     name: str
@@ -170,6 +183,10 @@ class CredentialCreate(BaseModel):
     meta: SmallEnvelope
     secret: SmallEnvelope
     category_ids: CategoryIds = []
+
+
+class CredentialImport(BaseModel):
+    items: Annotated[list[CredentialCreate], Field(min_length=1, max_length=100)]
 
 
 class CredentialUpdate(BaseModel):

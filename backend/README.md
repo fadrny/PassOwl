@@ -13,6 +13,14 @@ pytest
 ruff check .
 ```
 
+## Administration
+
+```bash
+python -m app.cli grant-admin alice    # may read the audit log and the list of users
+python -m app.cli revoke-admin alice
+python -m app.cli clean-up             # the API does this by itself once a day
+```
+
 ## Changing the database
 
 Change the models in `app/database.py`, then:

@@ -15,6 +15,7 @@ export const IDLE_LIMIT_MS = 15 * 60_000;
 export const WARNING_MS = 60_000;
 const RENEW_BEFORE_MS = 5 * 60_000;
 const USERNAME_KEY = 'passowl:username';
+const WRONG_PASSWORD = 'Nesprávné hlavní heslo';
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
 
 export interface Keys {
@@ -98,21 +99,13 @@ class Session {
 	/** Přihlášení i odemčení, obojí ověřuje hlavní heslo na serveru. */
 	async login(username: string, password: string) {
 		username = username.trim().toLowerCase();
-		const params = (await api.auth.getKdfParams({ username })).data as KdfParams;
-		const { authKey, wrapKey } = await derivePasswordKeys(password, params);
-
-		let response;
-		try {
-			response = (await api.auth.login({ username, auth_key: authKey })).data;
-		} catch (error) {
-			if (hasStatus(error, 401)) throw new AppError('Nesprávné uživatelské jméno nebo heslo');
-			throw error;
-		}
-
-		const { keys, user } = response;
-		const vaultKey = await importKey(
-			await open(wrapKey, keys.wrapped_vault_key, ['vault-key', username])
+		const { response, rawVaultKey } = await this.#authenticate(
+			username,
+			password,
+			'Nesprávné uživatelské jméno nebo heslo'
 		);
+		const { keys, user } = response;
+		const vaultKey = await importKey(rawVaultKey);
 		const stored = await openJson<StoredIdentity>(vaultKey, keys.encrypted_private_keys, [
 			'identity',
 			username
@@ -131,6 +124,58 @@ class Session {
 		sessionStorage.setItem(USERNAME_KEY, username);
 		this.status = 'unlocked';
 		this.#startWatching();
+	}
+
+	/** Přebalí klíč trezoru novým heslem. Data se nemění a ostatní přihlášení skončí. */
+	async changePassword(current: string, next: string) {
+		const keys = this.keys;
+		const { username } = this;
+		const { authKey, rawVaultKey } = await this.#authenticate(username, current, WRONG_PASSWORD);
+		const params = newKdfParams();
+		const derived = await derivePasswordKeys(next, params);
+		const { data } = await api.users.changePassword({
+			current_auth_key: authKey,
+			auth_key: derived.authKey,
+			...params,
+			wrapped_vault_key: await seal(derived.wrapKey, rawVaultKey, ['vault-key', username])
+		});
+		if (this.isCurrent(keys)) this.#setToken(data);
+	}
+
+	async deleteAccount(password: string) {
+		// Heslo se ověří dřív, než se cokoli smaže
+		const { authKey } = await this.#authenticate(this.username, password, WRONG_PASSWORD);
+		if (this.user?.avatar_url) {
+			const response = await fetch('/api/upload-avatar', {
+				method: 'DELETE',
+				headers: { Authorization: this.authorization }
+			});
+			if (!response.ok) throw new AppError('Nepodařilo se smazat obrázek, účet zůstal zachován');
+		}
+		await api.users.deleteAccount({ auth_key: authKey });
+		this.logout();
+	}
+
+	/** Zneplatní přihlášení na všech zařízeních včetně tohoto. */
+	async logoutEverywhere() {
+		await api.auth.logoutEverywhere();
+		this.logout();
+	}
+
+	async #authenticate(username: string, password: string, wrongPassword: string) {
+		const params = (await api.auth.getKdfParams({ username })).data as KdfParams;
+		const { authKey, wrapKey } = await derivePasswordKeys(password, params);
+		try {
+			const response = (await api.auth.login({ username, auth_key: authKey })).data;
+			const rawVaultKey = await open(wrapKey, response.keys.wrapped_vault_key, [
+				'vault-key',
+				username
+			]);
+			return { response, authKey, rawVaultKey };
+		} catch (error) {
+			if (hasStatus(error, 401)) throw new AppError(wrongPassword);
+			throw error;
+		}
 	}
 
 	/** Zahodí klíče a data. Jméno zůstává, takže stačí znovu zadat heslo. */

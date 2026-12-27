@@ -10,6 +10,15 @@
  * ---------------------------------------------------------------
  */
 
+/** AccountDelete */
+export interface AccountDelete {
+	/**
+	 * Auth Key
+	 * @maxLength 46
+	 */
+	auth_key: string;
+}
+
 /** AuditLog */
 export interface AuditLog {
 	/** Id */
@@ -147,6 +156,16 @@ export interface CredentialCreate {
 	category_ids?: string[];
 }
 
+/** CredentialImport */
+export interface CredentialImport {
+	/**
+	 * Items
+	 * @maxItems 100
+	 * @minItems 1
+	 */
+	items: CredentialCreate[];
+}
+
 /**
  * CredentialUpdate
  * Replaces the whole credential, including every shared copy.
@@ -249,6 +268,40 @@ export interface NoteUpdate {
 	 * @min 1
 	 */
 	version: number;
+}
+
+/**
+ * PasswordChange
+ * New login key and the same vault key, wrapped by the new master password.
+ */
+export interface PasswordChange {
+	/**
+	 * Current Auth Key
+	 * @maxLength 46
+	 */
+	current_auth_key: string;
+	/**
+	 * Auth Key
+	 * @maxLength 46
+	 */
+	auth_key: string;
+	/**
+	 * Kdf Salt
+	 * @maxLength 25
+	 */
+	kdf_salt: string;
+	/**
+	 * Kdf Iterations
+	 * @min 600000
+	 * @max 10000000
+	 */
+	kdf_iterations: number;
+	/**
+	 * Wrapped Vault Key
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	wrapped_vault_key: string;
 }
 
 /** PublicKeys */
@@ -893,6 +946,45 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 			}),
 
 		/**
+		 * @description Every other session ends, this one continues with the returned token.
+		 *
+		 * @tags users
+		 * @name ChangePassword
+		 * @summary Change Password
+		 * @request PUT:/users/me/password
+		 * @secure
+		 */
+		changePassword: (data: PasswordChange, params: RequestParams = {}) =>
+			this.request<Token, HTTPValidationError>({
+				path: `/users/me/password`,
+				method: 'PUT',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description Removes the account with everything in it, including passwords shared with others.
+		 *
+		 * @tags users
+		 * @name DeleteAccount
+		 * @summary Delete Account
+		 * @request POST:/users/me/delete
+		 * @secure
+		 */
+		deleteAccount: (data: AccountDelete, params: RequestParams = {}) =>
+			this.request<void, HTTPValidationError>({
+				path: `/users/me/delete`,
+				method: 'POST',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				...params
+			}),
+
+		/**
 		 * No description
 		 *
 		 * @tags users
@@ -1009,6 +1101,26 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		createCredential: (data: CredentialCreate, params: RequestParams = {}) =>
 			this.request<Credential, HTTPValidationError>({
 				path: `/credentials`,
+				method: 'POST',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description Create a batch, all of it or nothing.
+		 *
+		 * @tags credentials
+		 * @name ImportCredentials
+		 * @summary Import Credentials
+		 * @request POST:/credentials/import
+		 * @secure
+		 */
+		importCredentials: (data: CredentialImport, params: RequestParams = {}) =>
+			this.request<Credential[], HTTPValidationError>({
+				path: `/credentials/import`,
 				method: 'POST',
 				body: data,
 				secure: true,

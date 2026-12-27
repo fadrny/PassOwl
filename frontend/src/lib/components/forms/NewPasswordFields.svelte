@@ -12,6 +12,8 @@
 
 	let { password = $bindable(), username, label = 'Hlavní heslo' }: Props = $props();
 
+	const id = $props.id();
+
 	let confirmation = $state('');
 	let strength: Strength | null = $state.raw(null);
 
@@ -37,13 +39,7 @@
 </script>
 
 <div>
-	<PasswordInput
-		id="new-password"
-		{label}
-		autocomplete="new-password"
-		required
-		bind:value={password}
-	/>
+	<PasswordInput {id} {label} autocomplete="new-password" required bind:value={password} />
 	{#if strength}
 		<StrengthMeter {strength} />
 	{:else}
@@ -54,7 +50,7 @@
 </div>
 
 <PasswordInput
-	id="new-password-confirmation"
+	id="{id}-confirmation"
 	label="{label} pro kontrolu"
 	autocomplete="new-password"
 	required

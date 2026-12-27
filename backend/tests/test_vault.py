@@ -49,6 +49,7 @@ def test_other_users_items_look_missing(alice, bob, kind):
 ENDPOINTS = [
     ("GET", "/users/me"), ("PUT", "/users/me/avatar"), ("GET", "/users/me/contacts"),
     ("PUT", "/users/me/contacts"), ("GET", "/users/lookup"),
+    ("PUT", "/users/me/password"), ("POST", "/users/me/delete"), ("POST", "/credentials/import"),
     ("POST", "/auth/renew"), ("POST", "/auth/logout-everywhere"), ("GET", "/shares"), ("POST", "/shares"),
     ("DELETE", "/shares/1"), ("GET", "/admin/users"), ("GET", "/admin/audit-logs"),
     *[(method, f"/{kind}") for kind in KINDS for method in ("GET", "POST")],

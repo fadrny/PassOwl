@@ -22,6 +22,8 @@ master password + random salt
   with the sender's ECDSA P-256 key. The server can neither read nor forge them.
 - **Contact keys** are remembered, encrypted, the first time they are seen. When a key changes,
   sharing with that contact stops until you compare the new code.
+- **Changing the master password** wraps the same vault key again and ends all other sessions.
+  Someone who already copied the vault key and the encrypted data can still read that copy.
 - **Keys and the login token live in memory only.** The vault locks after 15 minutes without
   activity, on reload and when the token is refused.
 
@@ -29,7 +31,7 @@ master password + random salt
 
 Usernames, avatars, who shares with whom, the number and approximate size of records, which
 passwords are in the same category, times of changes, IP addresses in the hosting provider's logs,
-and an audit log of actions without their content. Avatars are public images on Cloudinary.
+and an audit log of actions without their content (kept for 90 days). Avatars are public images on Cloudinary.
 
 ## What this does not protect against
 

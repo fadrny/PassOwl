@@ -14,11 +14,11 @@ def _full(what: str) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, f"Limit reached: {what}")
 
 
-def check_new_item(db: Session, user: User, model) -> None:
+def check_new_items(db: Session, user: User, model, new: int = 1) -> None:
     # Locking the user makes parallel requests of one user count one after another
     db.execute(select(User.id).where(User.id == user.id).with_for_update())
     count = db.scalar(select(func.count()).select_from(model).where(model.user_id == user.id))
-    if count >= MAX_ITEMS[model]:
+    if count + new > MAX_ITEMS[model]:
         raise _full(f"{MAX_ITEMS[model]} items")
 
 

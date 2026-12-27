@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     secret_key: str
     allowed_origins: Annotated[list[str], NoDecode]
     access_token_expire_minutes: Annotated[int, Field(ge=5, le=60)] = 15
+    audit_log_retention_days: Annotated[int, Field(ge=1)] = 90
     cloudinary_cloud_name: Optional[str] = None
     # Render sets RENDER=true and sits behind Cloudflare, which overwrites this header.
     client_ip_header: Optional[str] = "CF-Connecting-IP" if os.getenv("RENDER") else None

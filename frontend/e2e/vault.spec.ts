@@ -1,7 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
+import { PASSWORD, login, register, row, run, unlock } from './helpers.ts';
 
-const PASSWORD = 'okurka-tramvaj-7-sova-zelí';
-const run = Date.now().toString(36);
 const alice = `alice-${run}`;
 const bob = `bob-${run}`;
 
@@ -33,31 +32,6 @@ function expectNoPlaintext(sent: string[]) {
 		expect(traffic).not.toContain(base64);
 	}
 }
-
-async function register(page: Page, username: string) {
-	await page.goto('/register');
-	await page.getByLabel('Uživatelské jméno').fill(username);
-	await page.getByLabel('Hlavní heslo', { exact: true }).fill(PASSWORD);
-	await page.getByLabel('Hlavní heslo pro kontrolu').fill(PASSWORD);
-	await page.getByRole('checkbox').check();
-	await page.getByRole('button', { name: 'Registrovat se' }).click();
-	await expect(page).toHaveURL(/\/login\?registered=true/);
-}
-
-async function login(page: Page, username: string) {
-	await page.goto('/login');
-	await page.getByLabel('Uživatelské jméno').fill(username);
-	await page.getByLabel('Hlavní heslo', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Přihlásit se' }).click();
-	await expect(page).toHaveURL(/\/dashboard$/);
-}
-
-async function unlock(page: Page, password = PASSWORD) {
-	await page.getByLabel('Hlavní heslo', { exact: true }).fill(password);
-	await page.getByRole('button', { name: 'Odemknout' }).click();
-}
-
-const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
 
 test('two users share a password from first login to revocation', async ({ browser }) => {
 	test.setTimeout(120_000);

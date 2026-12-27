@@ -12,7 +12,9 @@
 	const LINKS = [
 		{ href: '/dashboard/passwords', label: 'Hesla' },
 		{ href: '/dashboard/notes', label: 'Poznámky' },
-		{ href: '/dashboard/categories', label: 'Kategorie' }
+		{ href: '/dashboard/categories', label: 'Kategorie' },
+		{ href: '/dashboard/contacts', label: 'Kontakty' },
+		{ href: '/dashboard/settings', label: 'Nastavení' }
 	];
 
 	let showDropdown = $state(false);

@@ -20,6 +20,13 @@ def _categories(db: Session, ids: list[UUID], user: User) -> list[PasswordCatego
     return list(found)
 
 
+def _new(db: Session, data: schemas.CredentialCreate, user: User) -> Credential:
+    credential = Credential(id=data.id, user_id=user.id, meta=data.meta, secret=data.secret)
+    credential.categories = _categories(db, data.category_ids, user)
+    db.add(credential)
+    return credential
+
+
 @router.get("", response_model=list[schemas.Credential])
 def list_credentials(user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)):
     return db.scalars(
@@ -33,14 +40,25 @@ def list_credentials(user: User = Depends(auth.get_current_user), db: Session = 
 def create_credential(
     data: schemas.CredentialCreate, user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)
 ):
-    limits.check_new_item(db, user, Credential)
-    credential = Credential(id=data.id, user_id=user.id, meta=data.meta, secret=data.secret)
-    credential.categories = _categories(db, data.category_ids, user)
-    db.add(credential)
+    limits.check_new_items(db, user, Credential)
+    credential = _new(db, data, user)
     db.flush()
     audit.record(db, user.id, "CREDENTIAL_CREATED", "credential", credential.id)
     db.commit()
     return credential
+
+
+@router.post("/import", response_model=list[schemas.Credential], status_code=status.HTTP_201_CREATED)
+def import_credentials(
+    data: schemas.CredentialImport, user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)
+):
+    """Create a batch, all of it or nothing."""
+    limits.check_new_items(db, user, Credential, len(data.items))
+    created = [_new(db, item, user) for item in data.items]
+    db.flush()
+    audit.record(db, user.id, "CREDENTIALS_IMPORTED", "credential")
+    db.commit()
+    return created
 
 
 @router.put("/{credential_id}", response_model=schemas.Credential)

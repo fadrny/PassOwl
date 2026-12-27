@@ -34,7 +34,7 @@ def item_router(prefix: str, name: str, model, create_schema, update_schema) -> 
         user: User = Depends(auth.get_current_user),
         db: Session = Depends(get_db),
     ):
-        limits.check_new_item(db, user, model)
+        limits.check_new_items(db, user, model)
         item = model(id=data.id, user_id=user.id, data=data.data)
         db.add(item)
         db.flush()

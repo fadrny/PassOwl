@@ -132,7 +132,11 @@
 						neuvidí nikdo jiný.
 					{/if}
 				</p>
-				{#if found.trust !== 'changed'}
+				{#if found.trust === 'changed'}
+					<a href="/dashboard/contacts" class="font-medium underline">
+						Ověřit nový kód v kontaktech
+					</a>
+				{:else}
 					<Button onclick={share} loading={busy}>Sdílet s uživatelem {found.user.username}</Button>
 				{/if}
 			</div>

@@ -11,6 +11,8 @@ the browser, so the server stores data it cannot read. Student project for KPTW2
   and contacts can be verified by comparing a code
 - Search, sorting, password generator, clipboard cleared after 30 seconds
 - Automatic lock after 15 minutes without activity
+- Encrypted backups, CSV export, import from Bitwarden and from browsers
+- Change of the master password, sign-out on all devices, account deletion
 
 How the encryption works, and what it does not protect against, is in [SECURITY.md](SECURITY.md).
 
@@ -60,6 +62,7 @@ More in [backend/README.md](backend/README.md) and [frontend/README.md](frontend
 | Backend | `SECRET_KEY` | At least 32 random bytes. The API refuses to start with an example value |
 | Backend | `ALLOWED_ORIGINS` | Address of the frontend, for example `https://passowl.example` |
 | Backend | `CLOUDINARY_CLOUD_NAME` | Only for avatars |
+| Backend | `AUDIT_LOG_RETENTION_DAYS` | Optional, 90 by default |
 | Frontend | `PUBLIC_API_URL` | Address of the API, needed at build time too |
 | Frontend | `SECRET_CLOUDINARY_*` | Only for avatars |
 

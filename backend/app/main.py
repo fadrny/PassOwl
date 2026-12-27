@@ -1,15 +1,42 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
+from . import maintenance
 from .body_limit import BodyLimitMiddleware
 from .config import get_settings
 from .routers import admin, auth, credentials, items, shares, users
 
 MAX_BODY_BYTES = 2 * 1024 * 1024
 
+logger = logging.getLogger("uvicorn.error")
+CLEANUP_INTERVAL_SECONDS = 24 * 3600
+
+
+async def _clean_daily() -> None:
+    while True:
+        try:
+            await run_in_threadpool(maintenance.clean_up)
+        except Exception:
+            logger.exception("Cleanup failed, trying again tomorrow")
+        await asyncio.sleep(CLEANUP_INTERVAL_SECONDS)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    task = asyncio.create_task(_clean_daily())
+    yield
+    task.cancel()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="PassOwl API",
     description="Backend pro aplikaci PassOwl. Obsah trezoru přijímá jen zašifrovaný.",
     version="2.0.0",

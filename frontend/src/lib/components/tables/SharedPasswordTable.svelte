@@ -62,6 +62,9 @@
 							{#if share.problem}
 								<td class="px-6 py-4 text-sm text-red-700" colspan="3">
 									{PROBLEMS[share.problem]}
+									{#if share.problem === 'changed-key'}
+										<a href="/dashboard/contacts" class="font-medium underline">Ověřit kontakt</a>
+									{/if}
 								</td>
 							{:else}
 								<td class="px-6 py-4 whitespace-nowrap">

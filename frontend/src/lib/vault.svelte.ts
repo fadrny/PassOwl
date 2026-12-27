@@ -8,6 +8,7 @@ import type {
 	ReceivedShare as ApiReceivedShare
 } from '#lib/services/api.ts';
 import { type Keys, session } from '#lib/session.svelte.ts';
+import type { PlainVault } from '#lib/transfer/import.ts';
 import { AppError, errorMessage, hasStatus } from '#lib/utils/errors.ts';
 import { normalizeUrl } from '#lib/utils/safe-url.ts';
 
@@ -58,6 +59,9 @@ export interface ReceivedShare extends CredentialMeta {
 }
 
 type SharedValue = CredentialMeta & { password: string };
+
+/** Víc záznamů najednou server nepřijme. */
+const IMPORT_BATCH = 100;
 
 const secretContext = (id: string) => ['credential', id, 'secret'] as const;
 
@@ -292,11 +296,81 @@ class Vault {
 		}));
 	}
 
+	// Přenos dat
+
+	/** Celý vlastní obsah v čitelné podobě. Poškozené záznamy a hesla od jiných v něm nejsou. */
+	async toPlain(): Promise<PlainVault> {
+		const names = new Map(this.categories.map(({ id, name }) => [id, name]));
+		return {
+			credentials: await Promise.all(
+				this.credentials
+					.filter((item) => !item.broken)
+					.map(async (item) => ({
+						title: item.title,
+						username: item.username,
+						url: item.url,
+						password: await this.revealPassword(item),
+						categories: item.categoryIds.flatMap((id) => names.get(id) ?? [])
+					}))
+			),
+			notes: this.notes
+				.filter((note) => !note.broken)
+				.map(({ title, content }) => ({ title, content })),
+			categories: this.categories
+				.filter((category) => !category.broken)
+				.map(({ name, color }) => ({ name, color }))
+		};
+	}
+
+	/** Vynechá, co už v trezoru je, takže stejný soubor lze nahrát i podruhé. */
+	async withoutDuplicates(data: PlainVault): Promise<PlainVault> {
+		const own = await this.toPlain();
+		const credentialKey = (item: PlainVault['credentials'][number]) =>
+			JSON.stringify([item.title.trim(), item.username.trim(), item.url, item.password]);
+		const noteKey = (note: NoteData) => JSON.stringify([note.title.trim(), note.content]);
+		return {
+			credentials: unique(data.credentials, own.credentials, credentialKey),
+			notes: unique(data.notes, own.notes, noteKey),
+			categories: unique(data.categories, own.categories, ({ name }) => categoryKey(name))
+		};
+	}
+
+	async importPlain(data: PlainVault, onProgress: (done: number) => void) {
+		const keys = session.keys;
+		let done = 0;
+		try {
+			for (const { name, color } of data.categories) await this.addCategory({ name, color });
+			const ids = new Map(this.categories.map(({ id, name }) => [categoryKey(name), id]));
+
+			for (let start = 0; start < data.credentials.length; start += IMPORT_BATCH) {
+				const batch = data.credentials.slice(start, start + IMPORT_BATCH);
+				const items = await Promise.all(
+					batch.map(async (item) => {
+						const id = crypto.randomUUID();
+						const category_ids = item.categories.flatMap(
+							(name) => ids.get(categoryKey(name)) ?? []
+						);
+						return { id, category_ids, ...(await this.#sealCredential(keys, id, item)) };
+					})
+				);
+				await api.credentials.importCredentials({ items });
+				onProgress((done += batch.length));
+			}
+			for (const note of data.notes) {
+				await this.addNote(note);
+				onProgress(++done);
+			}
+		} finally {
+			// I po chybě uprostřed ukáže, co se stihlo uložit
+			if (session.isCurrent(keys)) await this.load();
+		}
+	}
+
 	/** Server názvy nevidí, takže duplicity hlídá prohlížeč. */
 	#checkCategoryName(name: string, ownId?: string) {
-		const wanted = name.trim().toLocaleLowerCase('cs');
+		const wanted = categoryKey(name);
 		const taken = this.categories.some(
-			(category) => category.id !== ownId && category.name.toLocaleLowerCase('cs') === wanted
+			(category) => category.id !== ownId && categoryKey(category.name) === wanted
 		);
 		if (taken) throw new AppError('Kategorie s tímto názvem už existuje');
 	}
@@ -310,7 +384,7 @@ class Vault {
 		}
 	}
 
-	async #sealCredential({ vaultKey }: Keys, id: string, input: CredentialInput) {
+	async #sealCredential({ vaultKey }: Keys, id: string, input: SharedValue) {
 		const [meta, secret] = await Promise.all([
 			sealJson(vaultKey, toMeta(input), ['credential', id, 'meta']),
 			sealJson(vaultKey, { password: input.password }, secretContext(id))
@@ -318,7 +392,7 @@ class Vault {
 		return { meta, secret };
 	}
 
-	async #sealShare(keys: Keys, id: string, input: CredentialInput, recipient: PublicUser) {
+	async #sealShare(keys: Keys, id: string, input: SharedValue, recipient: PublicUser) {
 		const trust = await contacts.trust(recipient);
 		if (trust === 'changed') throw changedKey(recipient.username);
 		if (trust === 'new') await contacts.remember([recipient]);
@@ -419,6 +493,14 @@ const sealNote = ({ vaultKey }: Keys, id: string, note: NoteData) =>
 
 const sealCategory = ({ vaultKey }: Keys, id: string, category: CategoryData) =>
 	sealJson(vaultKey, { name: category.name.trim(), color: category.color }, ['category', id]);
+
+const categoryKey = (name: string) => name.trim().toLocaleLowerCase('cs');
+
+function unique<T>(items: T[], existing: T[], key: (item: T) => string): T[] {
+	const taken = new Set(existing.map(key));
+	const keys = items.map(key);
+	return items.filter((_, i) => !taken.has(keys[i]) && keys.indexOf(keys[i]) === i);
+}
 
 const replace = <T extends { id: string }>(items: T[], item: T) =>
 	items.map((current) => (current.id === item.id ? item : current));
