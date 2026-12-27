@@ -63,6 +63,7 @@ More in [backend/README.md](backend/README.md) and [frontend/README.md](frontend
 | Backend | `ALLOWED_ORIGINS` | Address of the frontend, for example `https://passowl.example` |
 | Backend | `CLOUDINARY_CLOUD_NAME` | Only for avatars |
 | Backend | `AUDIT_LOG_RETENTION_DAYS` | Optional, 90 by default |
+| Backend | `REGISTRATIONS_PER_HOUR` | Optional, new accounts per hour from one address, 10 by default |
 | Frontend | `PUBLIC_API_URL` | Address of the API, needed at build time too |
 | Frontend | `SECRET_CLOUDINARY_*` | Only for avatars |
 

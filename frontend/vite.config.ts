@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
 					mode: 'auto',
 					directives: {
 						'default-src': ['none'],
+						'manifest-src': ['self'],
 						'script-src': ['self'],
 						'style-src': ['self'],
 						'style-src-attr': ['unsafe-inline'],

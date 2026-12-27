@@ -1,0 +1,175 @@
+import AxeBuilder from '@axe-core/playwright';
+import {
+	type Page,
+	addPassword,
+	expect,
+	login,
+	openEntry,
+	register,
+	row,
+	run,
+	test,
+	unlock
+} from './helpers.ts';
+
+const PHONE = { width: 360, height: 740 };
+const DESKTOP = { width: 1280, height: 800 };
+
+/** Automatic accessibility rules (WCAG A and AA) and no sideways scrolling, in both themes. */
+async function audit(page: Page, name: string, themes: ('light' | 'dark')[] = ['light', 'dark']) {
+	for (const colorScheme of themes) {
+		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+		const { violations } = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+			.analyze();
+		const found = violations.map(
+			({ id, nodes }) => `${id}: ${nodes[0].html.slice(0, 160)} ${nodes[0].failureSummary}`
+		);
+		expect.soft(found, `${name} (${colorScheme})`).toEqual([]);
+		if (process.env.SHOTS) {
+			const size = page.viewportSize()!.width < 768 ? 'phone' : 'desktop';
+			await page.screenshot({ path: `${process.env.SHOTS}/${size}-${name}-${colorScheme}.png` });
+		}
+	}
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	expect.soft(overflow, `${name} scrolls sideways`).toBe(0);
+}
+
+const nav = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click();
+
+for (const [device, size] of Object.entries({ computer: DESKTOP, phone: PHONE })) {
+	test(`screens are accessible on a ${device}`, async ({ page }) => {
+		test.setTimeout(90_000);
+		await page.setViewportSize(size);
+		for (const path of ['', 'login', 'register']) {
+			await page.goto(`/${path}`);
+			await audit(page, path || 'home');
+		}
+
+		await page.setViewportSize(DESKTOP);
+		const user = `hana-${device}-${run}`;
+		await register(page, user);
+		await login(page, user);
+		await audit(page, 'overview-empty', ['light']);
+		await nav(page, 'Kategorie');
+		await page.getByRole('button', { name: 'Přidat kategorii' }).click();
+		await page.getByLabel('Název kategorie').fill('Práce');
+		await page.getByRole('button', { name: 'Žlutá' }).click();
+		await audit(page, 'category-form');
+		await page.getByRole('button', { name: 'Vytvořit kategorii' }).click();
+		await expect(page.getByRole('dialog')).toBeHidden();
+		await addPassword(page, 'Účet s velmi dlouhým názvem, který se na řádek nikdy nevejde', 'x1!');
+		for (const title of ['GitHub', 'Seznam', 'Netflix'])
+			await addPassword(page, title, 'Ab1!Ab1!O0');
+		await nav(page, 'Poznámky');
+		await page.getByRole('button', { name: 'Přidat poznámku' }).click();
+		await page.getByLabel('Název *').fill('Kód ke sklepu');
+		await page.getByLabel('Obsah').fill('4711, dvakrát otočit');
+		await page.getByRole('button', { name: 'Vytvořit poznámku' }).click();
+		await expect(page.getByRole('dialog')).toBeHidden();
+
+		await page.setViewportSize(size);
+		await page.goto('/dashboard/passwords');
+		await audit(page, 'locked');
+		await unlock(page);
+		await expect(row(page, 'GitHub')).toBeVisible();
+		await audit(page, 'passwords');
+		await row(page, 'GitHub').getByRole('button').first().click();
+		await page.getByRole('button', { name: 'Zobrazit heslo' }).click();
+		await audit(page, 'detail');
+		await page.getByRole('button', { name: 'Upravit' }).click();
+		await page.getByRole('button', { name: 'Vygenerovat' }).click();
+		await audit(page, 'password-form');
+		await page.getByRole('button', { name: 'Zrušit' }).click();
+		await page.getByRole('button', { name: 'Zahodit změny' }).click();
+		await page.getByRole('button', { name: 'Sdílet' }).click();
+		await audit(page, 'share');
+		await page.keyboard.press('Escape');
+		await page.goBack();
+		await expect(page.getByRole('button', { name: 'Upravit' })).toBeHidden();
+
+		await nav(page, 'Poznámky');
+		await audit(page, 'notes');
+		await nav(page, 'Kontakty');
+		await audit(page, 'contacts');
+		const secondary = async (name: string) => {
+			if (size === PHONE) await page.getByRole('button', { name: 'Více' }).click();
+			await nav(page, name);
+		};
+		if (size === PHONE) {
+			await page.getByRole('button', { name: 'Více' }).click();
+			await audit(page, 'more');
+			await page.keyboard.press('Escape');
+		}
+		await secondary('Kategorie');
+		await audit(page, 'categories');
+		await secondary('Nastavení');
+		for (const section of [
+			'Zabezpečení',
+			'Zařízení',
+			'Zálohy a přenos',
+			'Vzhled a zamykání',
+			'Účet'
+		]) {
+			await nav(page, section);
+			await audit(page, `settings-${section}`);
+		}
+		await nav(page, 'PassOwl');
+		await expect(page.getByText('Naposledy upravené')).toBeVisible();
+		await audit(page, 'overview');
+	});
+}
+
+test('keyboard, unsaved changes and device settings', async ({ page }) => {
+	const user = `ivan-${run}`;
+	await register(page, user);
+	await login(page, user);
+	for (const title of ['Banka', 'Alza', 'Cukrárna']) await addPassword(page, title, 'heslo-1');
+
+	await test.step('search and move by keyboard', async () => {
+		await nav(page, 'Poznámky');
+		await expect(page.getByRole('heading', { name: 'Poznámky', exact: true })).toBeVisible();
+		await page.keyboard.press('Control+k');
+		await expect(page.getByLabel('Hledat v heslech')).toBeFocused();
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('region', { name: 'Banka' })).toBeVisible();
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('region', { name: 'Cukrárna' })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('region', { name: 'Cukrárna' })).toBeHidden();
+		await page.keyboard.press('/');
+		await expect(page.getByLabel('Hledat v heslech')).toBeFocused();
+	});
+
+	await test.step('unsaved changes are not lost by accident', async () => {
+		await (await openEntry(page, 'Alza')).getByRole('button', { name: 'Upravit' }).click();
+		const form = page.getByRole('dialog').first();
+		await form.getByLabel('Název *').fill('Alza CZ');
+		await page.keyboard.press('Escape');
+		await expect(page.getByText('Zahodit změny?')).toBeVisible();
+		await page.getByRole('dialog').last().getByRole('button', { name: 'Zrušit' }).click();
+		await expect(form.getByLabel('Název *')).toHaveValue('Alza CZ');
+		await form.getByRole('button', { name: 'Uložit změny' }).click();
+		await expect(row(page, 'Alza CZ')).toBeVisible();
+	});
+
+	await test.step('theme and lock time stay on this device', async () => {
+		const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+		await nav(page, 'Nastavení');
+		await nav(page, 'Vzhled a zamykání');
+		await page.getByLabel('Tmavý').check();
+		expect(await theme()).toBe('dark');
+		await page.getByLabel('60 minut').check();
+		await page.reload();
+		expect(await theme()).toBe('dark');
+		await unlock(page);
+		await expect(page.getByLabel('60 minut')).toBeChecked();
+		await page.getByLabel('Podle zařízení').check();
+		expect(await theme()).toBe('light');
+	});
+});

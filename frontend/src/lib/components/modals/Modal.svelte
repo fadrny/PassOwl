@@ -1,38 +1,20 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import IconButton from '../ui/IconButton.svelte';
 
 	interface Props {
-		open: boolean;
 		onClose: () => void;
-		title?: string;
-		size?: 'sm' | 'md' | 'lg' | 'xl';
+		title: string;
+		size?: 'sm' | 'md' | 'lg';
 		closeOnBackdrop?: boolean;
-		closeOnEscape?: boolean;
-		showCloseButton?: boolean;
 		children: Snippet;
 		footer?: Snippet;
 	}
 
-	let {
-		open,
-		onClose,
-		title,
-		size = 'md',
-		closeOnBackdrop = true,
-		closeOnEscape = true,
-		showCloseButton = true,
-		children,
-		footer
-	}: Props = $props();
+	let { onClose, title, size = 'md', closeOnBackdrop = true, children, footer }: Props = $props();
 
 	const titleId = $props.id();
-
-	const sizeClasses = {
-		sm: 'max-w-sm',
-		md: 'max-w-md',
-		lg: 'max-w-lg',
-		xl: 'max-w-xl'
-	};
+	const sizes = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl' };
 
 	let pressedBackdrop = false;
 
@@ -42,71 +24,40 @@
 		return () => dialog.close();
 	}
 
-	function handleCancel(event: Event) {
-		event.preventDefault();
-		if (closeOnEscape) onClose();
-	}
-
 	function handleClick(event: MouseEvent) {
 		// Tah myší z formuláře ven (označení textu) okno nezavře
 		if (closeOnBackdrop && pressedBackdrop && event.target === event.currentTarget) onClose();
 	}
 </script>
 
-{#if open}
-	<!-- Klávesnice zavírá dialog přes událost cancel -->
-	<dialog
-		{@attach showModal}
-		class="m-auto w-full bg-transparent p-4 backdrop:bg-gray-900/20 backdrop:backdrop-blur {sizeClasses[
-			size
-		]}"
-		aria-labelledby={title ? titleId : undefined}
-		oncancel={handleCancel}
-		onpointerdown={(event) => (pressedBackdrop = event.target === event.currentTarget)}
-		onclick={handleClick}
+<!-- Klávesnice zavírá dialog přes událost cancel. Na telefonu okno vyjíždí ode dna. -->
+<dialog
+	{@attach showModal}
+	class="text-ink mt-auto w-full max-w-none overflow-visible bg-transparent backdrop:bg-[#0b0a1c]/50 max-sm:mb-0 sm:m-auto sm:p-4 {sizes[
+		size
+	]}"
+	aria-labelledby={titleId}
+	oncancel={(event) => {
+		event.preventDefault();
+		onClose();
+	}}
+	onpointerdown={(event) => (pressedBackdrop = event.target === event.currentTarget)}
+	onclick={handleClick}
+>
+	<div
+		class="bg-surface shadow-float ring-line flex max-h-[92dvh] flex-col rounded-t-2xl ring-1 sm:max-h-[86dvh] sm:rounded-2xl"
 	>
-		<div class="rounded-lg bg-white shadow-xl">
-			<!-- Header -->
-			{#if title || showCloseButton}
-				<div class="border-b border-gray-200 px-6 py-4">
-					<div class="flex items-center justify-between">
-						{#if title}
-							<h2 id={titleId} class="text-lg font-semibold text-gray-900">
-								{title}
-							</h2>
-						{/if}
-						{#if showCloseButton}
-							<button
-								type="button"
-								class="text-gray-400 hover:text-gray-600 focus:text-gray-600 focus:outline-none"
-								onclick={onClose}
-								aria-label="Zavřít"
-							>
-								<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-									<path
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										stroke-width="2"
-										d="M6 18L18 6M6 6l12 12"
-									/>
-								</svg>
-							</button>
-						{/if}
-					</div>
-				</div>
-			{/if}
-
-			<!-- Body -->
-			<div class="px-6 py-4">
-				{@render children()}
-			</div>
-
-			<!-- Footer (optional) -->
-			{#if footer}
-				<div class="border-t border-gray-200 px-6 py-4">
-					{@render footer()}
-				</div>
-			{/if}
+		<div class="border-line flex items-center justify-between gap-3 border-b py-2 pr-2 pl-5">
+			<h2 id={titleId} class="text-lg font-bold">{title}</h2>
+			<IconButton icon="close" label="Zavřít" onclick={onClose} />
 		</div>
-	</dialog>
-{/if}
+		<div class="overflow-y-auto overscroll-contain px-5 py-4">
+			{@render children()}
+		</div>
+		{#if footer}
+			<div class="border-line border-t px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+				{@render footer()}
+			</div>
+		{/if}
+	</div>
+</dialog>

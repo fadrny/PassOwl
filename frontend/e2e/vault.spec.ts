@@ -1,5 +1,17 @@
-import { type Page, expect, test } from '@playwright/test';
-import { PASSWORD, login, register, row, run, unlock } from './helpers.ts';
+import {
+	PASSWORD,
+	type Page,
+	agree,
+	expect,
+	login,
+	openEntry,
+	register,
+	reveal,
+	row,
+	run,
+	test,
+	unlock
+} from './helpers.ts';
 
 const alice = `alice-${run}`;
 const bob = `bob-${run}`;
@@ -41,7 +53,6 @@ test('two users share a password from first login to revocation', async ({ brows
 	const sentB = recordRequests(pageB);
 	const problems: string[] = [];
 	for (const page of [pageA, pageB]) {
-		page.on('dialog', (dialog) => dialog.accept());
 		page.on('pageerror', (error) => problems.push(error.message));
 		page.on('console', (message) => {
 			// The deliberate wrong password below is logged by the browser as a failed request
@@ -70,7 +81,7 @@ test('two users share a password from first login to revocation', async ({ brows
 		await form.getByLabel('Název *').fill(SECRETS.title);
 		await form.getByLabel('Uživatelské jméno').fill(SECRETS.username);
 		await form.getByLabel('Heslo *').fill(SECRETS.password);
-		await form.getByLabel('URL').fill('tajna-banka.example');
+		await form.getByLabel('Web').fill('tajna-banka.example');
 		await form.getByRole('button', { name: SECRETS.category }).click();
 		await form.getByRole('button', { name: 'Přidat heslo' }).click();
 		await expect(form).toBeHidden();
@@ -88,9 +99,10 @@ test('two users share a password from first login to revocation', async ({ brows
 	await test.step('reveal, copy and search', async () => {
 		await pageA.getByRole('link', { name: 'Hesla', exact: true }).click();
 		const item = row(pageA, SECRETS.title);
-		await expect(item).not.toContainText(SECRETS.password);
-		await item.getByRole('button', { name: 'Zobrazit' }).click();
-		await expect(item).toContainText(SECRETS.password);
+		const detail = await openEntry(pageA, SECRETS.title);
+		await expect(detail).not.toContainText(SECRETS.password);
+		await reveal(pageA, SECRETS.title);
+		await expect(detail).toContainText(SECRETS.password);
 		await item.getByRole('button', { name: 'Kopírovat heslo' }).click();
 		await expect
 			.poll(() => pageA.evaluate(() => navigator.clipboard.readText()))
@@ -103,29 +115,27 @@ test('two users share a password from first login to revocation', async ({ brows
 	});
 
 	await test.step('share, then edit what the recipient sees', async () => {
-		await row(pageA, SECRETS.title).getByRole('button', { name: 'Sdílet' }).click();
+		await (await openEntry(pageA, SECRETS.title)).getByRole('button', { name: 'Sdílet' }).click();
 		const dialog = pageA.getByRole('dialog');
 		await dialog.getByLabel('Sdílet s dalším uživatelem').fill(bob);
 		await dialog.getByRole('button', { name: 'Vyhledat' }).click();
 		await expect(dialog.getByTestId('contact-code')).toHaveText(/^(\d{5} ?){12}$/);
 		await dialog.getByRole('button', { name: `Sdílet s uživatelem ${bob}` }).click();
 		await expect(dialog.getByText('Sdíleno s uživateli (1)')).toBeVisible();
-		await dialog.getByRole('button', { name: 'Zavřít', exact: true }).last().click();
+		await dialog.getByRole('button', { name: 'Zavřít', exact: true }).click();
 
 		await pageB.goto('/dashboard/passwords');
 		await unlock(pageB);
-		await row(pageB, SECRETS.title).getByRole('button', { name: 'Zobrazit' }).click();
-		await expect(row(pageB, SECRETS.title)).toContainText(SECRETS.password);
+		await expect(await reveal(pageB, SECRETS.title)).toContainText(SECRETS.password);
 
-		await row(pageA, SECRETS.title).getByRole('button', { name: 'Upravit' }).click();
+		await (await openEntry(pageA, SECRETS.title)).getByRole('button', { name: 'Upravit' }).click();
 		await dialog.getByLabel('Nové heslo').fill(SECRETS.changed);
 		await dialog.getByRole('button', { name: 'Uložit změny' }).click();
 		await expect(dialog).toBeHidden();
 
 		await pageB.reload();
 		await unlock(pageB);
-		await row(pageB, SECRETS.title).getByRole('button', { name: 'Zobrazit' }).click();
-		await expect(row(pageB, SECRETS.title)).toContainText(SECRETS.changed);
+		await expect(await reveal(pageB, SECRETS.title)).toContainText(SECRETS.changed);
 	});
 
 	await test.step('a substituted key stops sharing', async () => {
@@ -136,7 +146,7 @@ test('two users share a password from first login to revocation', async ({ brows
 			const other = await (await route.fetch({ url: url.href })).json();
 			await route.fulfill({ json: { ...other, id: 999_999, username: bob } });
 		});
-		await row(pageA, SECRETS.title).getByRole('button', { name: 'Sdílet' }).click();
+		await (await openEntry(pageA, SECRETS.title)).getByRole('button', { name: 'Sdílet' }).click();
 		const dialog = pageA.getByRole('dialog');
 		await dialog.getByLabel('Sdílet s dalším uživatelem').fill(bob);
 		await dialog.getByRole('button', { name: 'Vyhledat' }).click();
@@ -148,10 +158,11 @@ test('two users share a password from first login to revocation', async ({ brows
 	await test.step('revoke', async () => {
 		const dialog = pageA.getByRole('dialog');
 		await dialog.getByRole('button', { name: 'Zrušit sdílení' }).click();
+		await agree(pageA, 'Zrušit sdílení');
 		await expect(dialog.getByText('Sdíleno s uživateli (0)')).toBeVisible();
 		await pageB.reload();
 		await unlock(pageB);
-		await expect(pageB.getByText('Zatím s vámi nikdo nesdílel žádná hesla.')).toBeVisible();
+		await expect(pageB.getByText('Zatím tu nejsou žádná hesla')).toBeVisible();
 	});
 
 	await test.step('lock and unlock', async () => {

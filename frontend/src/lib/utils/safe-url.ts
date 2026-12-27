@@ -30,7 +30,7 @@ export function normalizeUrl(input: string | null | undefined): string | null {
 	return url;
 }
 
-export function openSafeUrl(input: string | null | undefined): void {
-	const url = toSafeUrl(input);
-	if (url) window.open(url, '_blank', 'noopener,noreferrer');
+/** Kratší podoba k zobrazení, bez schématu a lomítka na konci. */
+export function displayUrl(url: string): string {
+	return url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 }

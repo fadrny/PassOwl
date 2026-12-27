@@ -1,6 +1,20 @@
-import { type Page, expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { PASSWORD, addPassword, login, register, row, run, unlock } from './helpers.ts';
+import {
+	PASSWORD,
+	type Page,
+	addPassword,
+	agree,
+	expect,
+	login,
+	openEntry,
+	openSettings,
+	register,
+	reveal,
+	row,
+	run,
+	test,
+	unlock
+} from './helpers.ts';
 
 const NEW_PASSWORD = 'mrkev-lampa-9-jezero-kilt';
 
@@ -21,11 +35,10 @@ async function importFile(page: Page, name: string, content: string) {
 test('master password, backup, import and account deletion', async ({ browser }) => {
 	const user = `erik-${run}`;
 	const page = await (await browser.newContext()).newPage();
-	page.on('dialog', (dialog) => dialog.accept());
 	await register(page, user);
 	await login(page, user);
 	await addPassword(page, 'Git', 'git-heslo');
-	await openPage(page, 'Nastavení');
+	await openSettings(page, 'Zabezpečení');
 
 	await test.step('change the master password', async () => {
 		const form = card(page, 'Změna hlavního hesla');
@@ -46,13 +59,12 @@ test('master password, backup, import and account deletion', async ({ browser })
 		await unlock(page, PASSWORD);
 		await expect(page.getByText('Nesprávné uživatelské jméno nebo heslo')).toBeVisible();
 		await unlock(page, NEW_PASSWORD);
-		await row(page, 'Git').getByRole('button', { name: 'Zobrazit' }).click();
-		await expect(row(page, 'Git')).toContainText('git-heslo');
+		await expect(await reveal(page, 'Git')).toContainText('git-heslo');
 	});
 
 	let backup = '';
 	await test.step('download a backup and a CSV', async () => {
-		await openPage(page, 'Nastavení');
+		await openSettings(page, 'Zálohy a přenos');
 		const form = card(page, 'Zašifrovaná záloha');
 		await form.getByLabel('Heslo zálohy', { exact: true }).fill(PASSWORD);
 		await form.getByLabel('Heslo zálohy pro kontrolu').fill(PASSWORD);
@@ -65,7 +77,10 @@ test('master password, backup, import and account deletion', async ({ browser })
 
 		const [csv] = await Promise.all([
 			page.waitForEvent('download'),
-			card(page, 'Export hesel do CSV').getByRole('button').click()
+			card(page, 'Export hesel do CSV')
+				.getByRole('button')
+				.click()
+				.then(() => agree(page, 'Stáhnout CSV'))
 		]);
 		expect(await readFile(await csv.path(), 'utf8')).toContain('Git,,,git-heslo,');
 	});
@@ -86,25 +101,26 @@ test('master password, backup, import and account deletion', async ({ browser })
 		await form.getByRole('button', { name: 'Importovat' }).click();
 		await expect(form.getByText('Importováno záznamů: 120')).toBeVisible();
 		await openPage(page, 'Hesla');
-		await expect(page.getByText('Hesla (122)')).toBeVisible();
+		await expect(page.getByText('Zobrazeno hesel: 122')).toBeAttached();
 		await page.getByLabel('Hledat v heslech').fill('w119.example');
-		await row(page, 'Web 119').getByRole('button', { name: 'Zobrazit' }).click();
-		await expect(row(page, 'Web 119')).toContainText('p119');
+		await expect(await reveal(page, 'Web 119')).toContainText('p119');
 	});
 
 	await test.step('delete the account, restore the backup into a new one', async () => {
-		await openPage(page, 'Nastavení');
+		await openSettings(page, 'Účet');
 		const form = card(page, 'Smazání účtu');
 		await form.getByLabel('Hlavní heslo').fill('wrong password');
 		await form.getByRole('button', { name: 'Smazat účet' }).click();
+		await agree(page, 'Smazat účet natrvalo');
 		await expect(form.getByText('Nesprávné hlavní heslo')).toBeVisible();
 		await form.getByLabel('Hlavní heslo').fill(NEW_PASSWORD);
 		await form.getByRole('button', { name: 'Smazat účet' }).click();
+		await agree(page, 'Smazat účet natrvalo');
 		await expect(page).toHaveURL(/\/login$/);
 
 		await register(page, user);
 		await login(page, user);
-		await openPage(page, 'Nastavení');
+		await openSettings(page, 'Zálohy a přenos');
 		const restore = await importFile(page, 'zaloha.json', backup);
 		await restore.getByLabel('Heslo zálohy').fill(PASSWORD);
 		await restore.getByRole('button', { name: 'Pokračovat' }).click();
@@ -119,7 +135,6 @@ test('contacts are verified and a changed key has to be accepted', async ({ brow
 	const [frida, gustav] = [`frida-${run}`, `gustav-${run}`];
 	const pageF = await (await browser.newContext()).newPage();
 	const pageG = await (await browser.newContext()).newPage();
-	for (const page of [pageF, pageG]) page.on('dialog', (dialog) => dialog.accept());
 	await register(pageF, frida);
 	await register(pageG, gustav);
 	await login(pageF, frida);
@@ -133,7 +148,7 @@ test('contacts are verified and a changed key has to be accepted', async ({ brow
 	};
 	const share = async () => {
 		await openPage(pageF, 'Hesla');
-		await row(pageF, 'Wi-Fi').getByRole('button', { name: 'Sdílet' }).click();
+		await (await openEntry(pageF, 'Wi-Fi')).getByRole('button', { name: 'Sdílet' }).click();
 		const dialog = pageF.getByRole('dialog');
 		await dialog.getByLabel('Sdílet s dalším uživatelem').fill(gustav);
 		await dialog.getByRole('button', { name: 'Vyhledat' }).click();
@@ -155,9 +170,10 @@ test('contacts are verified and a changed key has to be accepted', async ({ brow
 	await closeDialog();
 
 	// Same name, new account, new keys
-	await openPage(pageG, 'Nastavení');
+	await openSettings(pageG, 'Účet');
 	await card(pageG, 'Smazání účtu').getByLabel('Hlavní heslo').fill(PASSWORD);
 	await card(pageG, 'Smazání účtu').getByRole('button', { name: 'Smazat účet' }).click();
+	await agree(pageG, 'Smazat účet natrvalo');
 	await expect(pageG).toHaveURL(/\/login$/);
 	await register(pageG, gustav);
 

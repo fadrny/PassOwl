@@ -36,7 +36,7 @@
 </script>
 
 <form
-	class="space-y-6"
+	class="space-y-5"
 	onsubmit={(event) => {
 		event.preventDefault();
 		handleSubmit();
@@ -54,8 +54,8 @@
 
 	<NewPasswordFields bind:this={fields} bind:password {username} />
 
-	<label class="flex gap-3 rounded-md border border-yellow-300 bg-yellow-50 p-3 text-sm">
-		<input type="checkbox" class="mt-0.5" required bind:checked={understood} />
+	<label class="bg-warn-soft text-warn-ink flex gap-3 rounded-lg p-3 text-sm">
+		<input type="checkbox" class="check" required bind:checked={understood} />
 		<span>
 			Rozumím, že zapomenuté hlavní heslo <strong>nelze obnovit</strong>. Bez něj se k uloženým
 			datům nedostanu já ani provozovatel.
@@ -66,7 +66,7 @@
 		<ErrorMessage message={error} />
 	{/if}
 
-	<Button type="submit" size="lg" {loading}>
+	<Button type="submit" size="lg" full {loading}>
 		{loading ? 'Vytváření klíčů...' : 'Registrovat se'}
 	</Button>
 </form>

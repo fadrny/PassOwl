@@ -30,8 +30,11 @@ QUARTER_HOUR = timedelta(minutes=15)
 SALTS_PER_IP = Limit("salts-ip", 60, QUARTER_HOUR)
 LOGIN_PER_IP = Limit("login-ip", 60, QUARTER_HOUR)
 LOGIN_PER_USER_AND_IP = Limit("login-user-ip", 10, QUARTER_HOUR)
-REGISTER_PER_IP = Limit("register-ip", 10, timedelta(hours=1))
 SEARCH_PER_USER = Limit("search-user", 60, QUARTER_HOUR)
+
+
+def registrations_per_ip() -> Limit:
+    return Limit("register-ip", get_settings().registrations_per_hour, timedelta(hours=1))
 
 
 def client_ip(request: Request) -> str:

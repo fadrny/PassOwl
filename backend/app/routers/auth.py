@@ -27,7 +27,7 @@ def get_kdf_params(
 
 @router.post("/register", response_model=schemas.User, status_code=status.HTTP_201_CREATED)
 def register(request: Request, data: schemas.UserCreate, db: Session = Depends(database.get_db)):
-    throttle.hit(db, throttle.REGISTER_PER_IP, throttle.client_ip(request))
+    throttle.hit(db, throttle.registrations_per_ip(), throttle.client_ip(request))
     if find_user(db, data.username):
         raise HTTPException(status.HTTP_409_CONFLICT, "Username already registered")
 

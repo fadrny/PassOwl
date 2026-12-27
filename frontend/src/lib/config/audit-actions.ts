@@ -1,0 +1,41 @@
+type Tone = 'neutral' | 'ok' | 'warning' | 'danger';
+
+const ACTIONS: Record<string, [label: string, tone: Tone]> = {
+	USER_REGISTERED: ['Registrace', 'ok'],
+	LOGIN_SUCCESS: ['Přihlášení', 'neutral'],
+	LOGIN_FAILED: ['Neúspěšné přihlášení', 'warning'],
+	SESSIONS_REVOKED: ['Odhlášení všech zařízení', 'warning'],
+	PASSWORD_CHANGED: ['Změna hlavního hesla', 'warning'],
+	PASSWORD_CONFIRMATION_FAILED: ['Špatné heslo při potvrzení', 'warning'],
+	ACCOUNT_DELETED: ['Smazání účtu', 'danger'],
+	AVATAR_UPDATED: ['Změna obrázku', 'neutral'],
+	CREDENTIAL_CREATED: ['Přidání hesla', 'neutral'],
+	CREDENTIALS_IMPORTED: ['Import hesel', 'neutral'],
+	CREDENTIAL_UPDATED: ['Úprava hesla', 'neutral'],
+	CREDENTIAL_DELETED: ['Smazání hesla', 'neutral'],
+	NOTE_CREATED: ['Přidání poznámky', 'neutral'],
+	NOTE_UPDATED: ['Úprava poznámky', 'neutral'],
+	NOTE_DELETED: ['Smazání poznámky', 'neutral'],
+	CATEGORY_CREATED: ['Přidání kategorie', 'neutral'],
+	CATEGORY_UPDATED: ['Úprava kategorie', 'neutral'],
+	CATEGORY_DELETED: ['Smazání kategorie', 'neutral'],
+	CREDENTIAL_SHARED: ['Sdílení hesla', 'neutral'],
+	SHARE_REMOVED: ['Zrušení sdílení', 'neutral'],
+	ADMIN_GRANTED: ['Přidělení správce', 'danger'],
+	ADMIN_REVOKED: ['Odebrání správce', 'danger'],
+	ADMIN_VIEW_USERS: ['Správce zobrazil uživatele', 'neutral'],
+	ADMIN_VIEW_AUDIT_LOGS: ['Správce zobrazil záznam událostí', 'neutral']
+};
+
+/** Neznámá akce se ukáže pod názvem ze serveru, aby se nikdy neztratila. */
+export function describeAction(action: string): { label: string; tone: Tone } {
+	const [label, tone] = ACTIONS[action] ?? [action, 'neutral'];
+	return { label, tone };
+}
+
+export const TONE_CLASSES: Record<Tone, string> = {
+	neutral: 'bg-sunken text-ink',
+	ok: 'bg-ok-soft text-ok-ink',
+	warning: 'bg-warn-soft text-warn-ink',
+	danger: 'bg-danger-soft text-danger-ink'
+};

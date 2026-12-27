@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import FormModal from './FormModal.svelte';
-	import Button from '../ui/Button.svelte';
+	import Callout from '../ui/Callout.svelte';
 	import CategorySelect from '../ui/CategorySelect.svelte';
 	import Input from '../ui/Input.svelte';
+	import PasswordGenerator from '../ui/PasswordGenerator.svelte';
 	import PasswordInput from '../ui/PasswordInput.svelte';
 	import { AppError } from '#lib/utils/errors.ts';
-	import { generatePassword } from '#lib/utils/generate-password.ts';
 	import { type Credential, vault } from '#lib/vault.svelte.ts';
 
 	interface Props {
@@ -26,8 +26,7 @@
 			categoryIds: credential?.categoryIds ?? []
 		}))
 	);
-	let generator = $state({ length: 20, digits: true, symbols: true });
-	let showGenerator = $state(false);
+	let passwordShown = $state(false);
 
 	const recipients = $derived(
 		credential ? vault.sharesOf(credential.id).map((share) => share.recipient.username) : []
@@ -49,10 +48,9 @@
 <FormModal
 	title={credential ? 'Upravit heslo' : 'Přidat nové heslo'}
 	submitText={credential ? 'Uložit změny' : 'Přidat heslo'}
+	value={form}
 	{onClose}
 	onSubmit={save}
-	onDelete={credential && (() => vault.deleteCredential(credential.id))}
-	deleteQuestion="Opravdu chcete smazat toto heslo? Akce je nevratná a zruší i všechna jeho sdílení."
 >
 	<Input
 		id="credential-title"
@@ -77,33 +75,20 @@
 			required={!credential}
 			maxlength={1000}
 			autocomplete="new-password"
+			bind:shown={passwordShown}
 			bind:value={form.password}
 		/>
-		<div class="mt-2 flex flex-wrap items-center gap-3 text-sm text-gray-700">
-			<Button
-				variant="secondary"
-				size="sm"
-				onclick={() => {
-					form.password = generatePassword(generator);
-					showGenerator = true;
-				}}
-			>
-				Vygenerovat
-			</Button>
-			{#if showGenerator}
-				<label class="flex items-center gap-2">
-					Délka {generator.length}
-					<input type="range" min="12" max="64" bind:value={generator.length} />
-				</label>
-				<label><input type="checkbox" bind:checked={generator.digits} /> číslice</label>
-				<label><input type="checkbox" bind:checked={generator.symbols} /> symboly</label>
-			{/if}
-		</div>
+		<PasswordGenerator
+			onGenerate={(password) => {
+				form.password = password;
+				passwordShown = true;
+			}}
+		/>
 	</div>
 	<Input
 		inputmode="url"
 		id="credential-url"
-		label="URL"
+		label="Web"
 		placeholder="https://..."
 		maxlength={2000}
 		bind:value={form.url}
@@ -111,8 +96,8 @@
 	<CategorySelect bind:selectedIds={form.categoryIds} />
 
 	{#if recipients.length > 0}
-		<p class="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700">
-			Heslo sdílíte s: {recipients.join(', ')}. Uložením se změna projeví i u nich.
-		</p>
+		<Callout>
+			<p>Heslo sdílíte s: {recipients.join(', ')}. Uložením se změna projeví i u nich.</p>
+		</Callout>
 	{/if}
 </FormModal>

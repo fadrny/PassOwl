@@ -14,6 +14,18 @@ export interface Contact {
 
 export type Trust = 'new' | 'known' | 'changed';
 type Book = Record<string, Contact>;
+
+interface Profile {
+	v: 2;
+	people: Book;
+	/** Kdy si uživatel naposledy stáhl zálohu, pro připomínku na přehledu. */
+	backupAt?: string;
+}
+
+/** Původní podoba byl samotný seznam lidí. Klíč „v“ jméno být nemůže, ta mají aspoň 3 znaky. */
+const toProfile = (raw: Profile | Book): Profile =>
+	'v' in raw ? (raw as Profile) : { v: 2, people: raw as Book };
+
 export type PublicUser = PublicKeys & { id: number; username: string };
 
 /**
@@ -21,22 +33,30 @@ export type PublicUser = PublicKeys & { id: number; username: string };
  * se prozradí změnou kódu. Seznam je zašifrovaný a server ho nevidí.
  */
 class Contacts {
-	book = $state.raw<Book>({});
+	#profile = $state.raw<Profile>({ v: 2, people: {} });
 	#version = 0;
 
 	constructor() {
 		session.onLock(() => {
-			this.book = {};
+			this.#profile = { v: 2, people: {} };
 			this.#version = 0;
 		});
+	}
+
+	get book(): Book {
+		return this.#profile.people;
+	}
+
+	get backupAt(): string | undefined {
+		return this.#profile.backupAt;
 	}
 
 	async load() {
 		const keys = session.keys;
 		const { contacts, version } = (await api.users.getContacts()).data;
-		const book = await openJson<Book>(keys.vaultKey, contacts, this.#context());
+		const raw = await openJson<Profile | Book>(keys.vaultKey, contacts, this.#context());
 		if (!session.isCurrent(keys)) return;
-		this.book = book;
+		this.#profile = toProfile(raw);
 		this.#version = version;
 	}
 
@@ -51,11 +71,11 @@ class Contacts {
 	}
 
 	/** Zapamatuje si klíče nových kontaktů. Už známé záznamy nemění. */
-	async remember(people: PublicUser[]) {
+	async remember(newPeople: PublicUser[]) {
 		const codes = await Promise.all(
-			people.map(async (person) => [person.username, await this.code(person)] as const)
+			newPeople.map(async (person) => [person.username, await this.code(person)] as const)
 		);
-		await this.#change((book) => {
+		await this.#change(({ people: book }) => {
 			for (const [username, code] of codes) {
 				if (!Object.hasOwn(book, username)) {
 					book[username] = { code, verified: false, since: new Date().toISOString() };
@@ -66,8 +86,14 @@ class Contacts {
 
 	/** Uživatel kód ověřil. Slouží i k přijetí změněného klíče. */
 	async verify(username: string, code: string) {
-		await this.#change((book) => {
+		await this.#change(({ people: book }) => {
 			book[username] = { code, verified: true, since: new Date().toISOString() };
+		});
+	}
+
+	async rememberBackup() {
+		await this.#change((profile) => {
+			profile.backupAt = new Date().toISOString();
 		});
 	}
 
@@ -83,17 +109,17 @@ class Contacts {
 		return ['contacts', session.username] as const;
 	}
 
-	async #change(update: (book: Book) => void) {
+	async #change(update: (profile: Profile) => void) {
 		for (let attempt = 0; ; attempt++) {
 			const keys = session.keys;
-			const book = structuredClone(this.book);
-			update(book);
-			const contacts = await sealJson(keys.vaultKey, book, this.#context());
+			const profile = structuredClone(this.#profile);
+			update(profile);
+			const contacts = await sealJson(keys.vaultKey, profile, this.#context());
 			try {
 				const { version } = (await api.users.updateContacts({ contacts, version: this.#version }))
 					.data;
 				if (session.isCurrent(keys)) {
-					this.book = book;
+					this.#profile = profile;
 					this.#version = version;
 				}
 				return;

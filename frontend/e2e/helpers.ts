@@ -1,4 +1,6 @@
-import { type Page, expect } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+
+export { type Page, expect, test };
 
 export const PASSWORD = 'okurka-tramvaj-7-sova-zelí';
 
@@ -28,7 +30,33 @@ export async function unlock(page: Page, password = PASSWORD) {
 	await page.getByRole('button', { name: 'Odemknout' }).click();
 }
 
-export const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
+/** One line of the password list. */
+export const row = (page: Page, text: string) =>
+	page.getByRole('list', { name: 'Hesla' }).getByRole('listitem').filter({ hasText: text });
+
+/** Opens a password beside the list and returns the detail panel. */
+export async function openEntry(page: Page, title: string) {
+	const detail = page.getByRole('region', { name: title, exact: true });
+	if (!(await detail.isVisible())) await row(page, title).getByRole('button').first().click();
+	await expect(detail).toBeVisible();
+	return detail;
+}
+
+export async function reveal(page: Page, title: string) {
+	const detail = await openEntry(page, title);
+	await detail.getByRole('button', { name: 'Zobrazit heslo' }).click();
+	return detail;
+}
+
+/** Answers the question in the dialog that opened last. */
+export async function agree(page: Page, action: string | RegExp) {
+	await page.getByRole('dialog').last().getByRole('button', { name: action }).click();
+}
+
+export async function openSettings(page: Page, section: string) {
+	await page.getByRole('link', { name: 'Nastavení', exact: true }).click();
+	await page.getByRole('link', { name: section, exact: true }).click();
+}
 
 export async function addPassword(page: Page, title: string, password: string) {
 	await page.getByRole('link', { name: 'Hesla', exact: true }).click();

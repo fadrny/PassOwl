@@ -1,42 +1,45 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
 	interface Props extends HTMLInputAttributes {
 		type?: 'text' | 'password' | 'email' | 'url';
-		name?: string;
-		id?: string;
-		label?: string;
+		id: string;
+		label: string;
 		value: string;
-		error?: string;
+		hint?: string;
+		/** Tlačítka uvnitř pole vpravo. */
+		actions?: Snippet;
 	}
 
 	let {
 		type = 'text',
-		name,
 		id,
 		label,
 		value = $bindable(),
-		error,
+		hint,
+		actions,
+		class: className = '',
 		...inputProps
 	}: Props = $props();
-
-	const baseInputClasses =
-		'block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 sm:text-sm';
-	const inputClasses = $derived(
-		error
-			? `${baseInputClasses} outline-red-300 focus:outline-red-600`
-			: `${baseInputClasses} outline-gray-300 focus:outline-indigo-600`
-	);
 </script>
 
 <div>
-	<label for={id} class="block text-sm font-medium text-gray-900">
-		{label}
-	</label>
-	<div class="mt-2">
-		<input {...inputProps} {type} {name} {id} bind:value class={inputClasses} />
+	<label for={id} class="block text-sm font-semibold">{label}</label>
+	<div class="relative mt-1.5">
+		<input
+			{...inputProps}
+			{type}
+			{id}
+			bind:value
+			class="field {actions ? 'pr-12' : ''} {className}"
+			aria-describedby={hint ? `${id}-hint` : undefined}
+		/>
+		{#if actions}
+			<div class="absolute inset-y-0 right-0 flex items-center">{@render actions()}</div>
+		{/if}
 	</div>
-	{#if error}
-		<p class="mt-1 text-sm text-red-600">{error}</p>
+	{#if hint}
+		<p id="{id}-hint" class="text-muted mt-1.5 text-sm">{hint}</p>
 	{/if}
 </div>

@@ -28,3 +28,9 @@ export function generatePassword({ length, digits, symbols }: PasswordOptions): 
 		}
 	}
 }
+
+/** Náhodná česká slova ze seznamu 2048 slov BIP-39. Každé přidá 11 bitů, šest jich dá 66. */
+export async function generatePassphrase(words: number): Promise<string> {
+	const { wordlist } = await import('@scure/bip39/wordlists/czech.js');
+	return Array.from({ length: words }, () => wordlist[randomIndex(wordlist.length)]).join('-');
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generatePassword } from './generate-password.ts';
+import { generatePassphrase, generatePassword } from './generate-password.ts';
+import { checkStrength } from './password-strength.ts';
 
 describe('generatePassword', () => {
 	it('follows the options', () => {
@@ -24,5 +25,14 @@ describe('generatePassword', () => {
 		// 2000 expected per letter, standard deviation about 44
 		expect(Math.min(...values)).toBeGreaterThan(1700);
 		expect(Math.max(...values)).toBeLessThan(2300);
+	});
+});
+
+describe('generatePassphrase', () => {
+	it('gives independent words that pass as a master password', async () => {
+		const phrases = await Promise.all(Array.from({ length: 50 }, () => generatePassphrase(6)));
+		expect(new Set(phrases).size).toBe(50);
+		for (const phrase of phrases) expect(phrase).toMatch(/^([a-z]{4,8}-){5}[a-z]{4,8}$/);
+		for (const phrase of phrases) expect((await checkStrength(phrase)).ok).toBe(true);
 	});
 });

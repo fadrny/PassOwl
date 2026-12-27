@@ -9,9 +9,9 @@ import {
 	importIdentity
 } from '#lib/crypto/identity.ts';
 import { type KdfParams, derivePasswordKeys, newKdfParams } from '#lib/crypto/kdf.ts';
+import { preferences } from '#lib/preferences.svelte.ts';
 import { AppError, hasStatus } from '#lib/utils/errors.ts';
 
-export const IDLE_LIMIT_MS = 15 * 60_000;
 export const WARNING_MS = 60_000;
 const RENEW_BEFORE_MS = 5 * 60_000;
 const USERNAME_KEY = 'passowl:username';
@@ -36,7 +36,6 @@ class Session {
 
 	#keys: Keys | null = null;
 	#token = '';
-	#tokenIssued = 0;
 	#tokenExpires = 0;
 	#lastActivity = 0;
 	#renewing = false;
@@ -198,8 +197,7 @@ class Session {
 
 	#setToken(token: Token) {
 		this.#token = token.access_token;
-		this.#tokenIssued = Date.now();
-		this.#tokenExpires = this.#tokenIssued + token.expires_in * 1000;
+		this.#tokenExpires = Date.now() + token.expires_in * 1000;
 		api.setSecurityData(token.access_token);
 	}
 
@@ -238,15 +236,15 @@ class Session {
 
 	#tick = () => {
 		const now = Date.now();
-		const remaining = this.#lastActivity + IDLE_LIMIT_MS - now;
+		const remaining = this.#lastActivity + preferences.lockMinutes * 60_000 - now;
 		if (remaining <= 0 || now >= this.#tokenExpires) {
 			this.lock();
 			return;
 		}
 		this.secondsToLock = remaining <= WARNING_MS ? Math.ceil(remaining / 1000) : 0;
 
-		const activeSinceIssue = this.#lastActivity > this.#tokenIssued;
-		if (activeSinceIssue && this.#tokenExpires - now < RENEW_BEFORE_MS) this.#renew();
+		// Token platí 15 minut, i když si uživatel zvolil delší čas do zamčení
+		if (this.#tokenExpires - now < RENEW_BEFORE_MS) this.#renew();
 	};
 
 	async #renew() {

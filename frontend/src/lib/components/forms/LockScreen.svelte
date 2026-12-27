@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AuthCard from '../layout/AuthCard.svelte';
 	import Button from '../ui/Button.svelte';
 	import ErrorMessage from '../ui/ErrorMessage.svelte';
 	import PasswordInput from '../ui/PasswordInput.svelte';
@@ -21,22 +22,32 @@
 			loading = false;
 		}
 	}
+
+	/** Po zamčení stačí rovnou psát. Na telefonu by klávesnice zakryla půl obrazovky. */
+	function focusPassword(form: HTMLFormElement) {
+		if (matchMedia('(pointer: fine)').matches) {
+			form.querySelector<HTMLInputElement>('#unlock-password')?.focus();
+		}
+	}
 </script>
 
-<div class="mx-auto max-w-md px-6 py-24">
-	<div class="rounded-lg bg-white p-8 shadow">
-		<h1 class="text-xl font-semibold text-gray-900">🦉 Trezor je zamčený</h1>
-		<p class="mt-2 mb-6 text-sm text-gray-600">
-			Pro pokračování zadejte hlavní heslo uživatele <strong>{session.username}</strong>. Klíče k
-			trezoru jsou jen v paměti, proto se po nečinnosti nebo obnovení stránky zamkne.
-		</p>
+<svelte:head>
+	<title>Zamčeno - PassOwl</title>
+</svelte:head>
+
+<main class="flex flex-1 flex-col px-5 py-10">
+	<AuthCard title="Trezor je zamčený" asleep={!loading}>
 		<form
-			class="space-y-6"
+			{@attach focusPassword}
+			class="space-y-5"
 			onsubmit={(event) => {
 				event.preventDefault();
 				unlock();
 			}}
 		>
+			<p class="text-muted text-center">
+				Pokračujte hlavním heslem uživatele <strong class="text-ink">{session.username}</strong>.
+			</p>
 			<input type="hidden" name="username" autocomplete="username" value={session.username} />
 			<PasswordInput
 				id="unlock-password"
@@ -48,10 +59,17 @@
 			{#if error}
 				<ErrorMessage message={error} />
 			{/if}
-			<div class="flex justify-between">
-				<Button variant="secondary" onclick={() => session.logout()}>Odhlásit se</Button>
-				<Button type="submit" {loading}>{loading ? 'Odemykání...' : 'Odemknout'}</Button>
-			</div>
+			<Button type="submit" size="lg" full {loading}>
+				{loading ? 'Odemykání...' : 'Odemknout'}
+			</Button>
 		</form>
-	</div>
-</div>
+		{#snippet footer()}
+			<button type="button" class="link min-h-11" onclick={() => session.logout()}>
+				Přihlásit jiného uživatele
+			</button>
+		{/snippet}
+	</AuthCard>
+	<p class="text-muted mx-auto mt-6 max-w-md text-center text-sm">
+		Klíče k trezoru jsou jen v paměti, proto se po nečinnosti nebo obnovení stránky zamkne.
+	</p>
+</main>

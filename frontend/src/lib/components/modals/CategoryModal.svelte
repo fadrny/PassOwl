@@ -7,6 +7,7 @@
 		DEFAULT_CATEGORY_COLOR,
 		getSafeColor
 	} from '#lib/config/category-colors.ts';
+	import { askConfirm } from '#lib/confirm.svelte.ts';
 	import { AppError } from '#lib/utils/errors.ts';
 	import { type Category, vault } from '#lib/vault.svelte.ts';
 
@@ -26,15 +27,26 @@
 		if (!current) throw new AppError('Kategorie byla mezitím smazána');
 		return vault.updateCategory(current, form);
 	}
+
+	async function remove() {
+		const agreed = await askConfirm({
+			title: 'Smazat kategorii?',
+			text: `Hesla v kategorii „${category?.name}“ zůstanou, jen budou bez kategorie.`,
+			action: 'Smazat',
+			danger: true
+		});
+		if (agreed && category) await vault.deleteCategory(category.id);
+		return agreed;
+	}
 </script>
 
 <FormModal
 	title={category ? 'Upravit kategorii' : 'Přidat kategorii'}
 	submitText={category ? 'Uložit změny' : 'Vytvořit kategorii'}
+	value={form}
 	{onClose}
 	onSubmit={save}
-	onDelete={category && (() => vault.deleteCategory(category.id))}
-	deleteQuestion="Opravdu chcete smazat tuto kategorii? Hesla v ní zůstanou bez kategorie."
+	onDelete={category && remove}
 >
 	<Input
 		id="category-name"
@@ -45,20 +57,20 @@
 		bind:value={form.name}
 	/>
 	<fieldset>
-		<legend class="mb-2 block text-sm font-medium text-gray-900">Barva kategorie</legend>
-		<div class="grid grid-cols-5 gap-3">
+		<legend class="mb-2 block text-sm font-semibold">Barva kategorie</legend>
+		<div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
 			{#each CATEGORY_COLORS as color (color.value)}
 				<button
 					type="button"
-					class="flex flex-col items-center rounded-md border p-2 transition-colors {form.color ===
+					class="flex min-h-11 flex-col items-center rounded-lg p-2 ring-inset {form.color ===
 					color.value
-						? 'border-indigo-500 bg-indigo-50'
-						: 'border-gray-300 hover:bg-gray-50'}"
+						? 'bg-accent-soft ring-accent-ink ring-2'
+						: 'ring-line hover:bg-sunken ring-1'}"
 					aria-pressed={form.color === color.value}
 					onclick={() => (form.color = color.value)}
 				>
 					<span class="mb-1 h-6 w-6 rounded-full" style="background-color: {color.value}"></span>
-					<span class="text-center text-xs text-gray-700">{color.name}</span>
+					<span class="text-center text-xs">{color.name}</span>
 				</button>
 			{/each}
 		</div>

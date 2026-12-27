@@ -58,12 +58,12 @@
 	onSubmit={next}
 >
 	<div>
-		<label for="import-file" class="block text-sm font-medium text-gray-900">Soubor</label>
+		<label for="import-file" class="block text-sm font-semibold">Soubor</label>
 		<input
 			id="import-file"
 			type="file"
 			accept=".json,.csv"
-			class="mt-2 block w-full text-sm text-gray-700"
+			class="file-field"
 			bind:files
 			onchange={reset}
 		/>
@@ -80,8 +80,8 @@
 	{/if}
 
 	{#if preview}
-		<div class="space-y-2 rounded-md border border-gray-200 p-4 text-sm text-gray-700">
-			<p class="font-medium text-gray-900">{preview.source}</p>
+		<div class="bg-sunken space-y-2 rounded-lg p-4 text-sm">
+			<p class="font-semibold">{preview.source}</p>
 			<p>
 				Přibude hesel: {preview.credentials.length}, poznámek: {preview.notes.length}, kategorií:
 				{preview.categories.length}.
@@ -90,7 +90,7 @@
 				<p>Vynechá se {preview.skipped}, protože v trezoru už jsou.</p>
 			{/if}
 			{#each preview.warnings as warning (warning)}
-				<p class="text-yellow-800">{warning}</p>
+				<p class="text-warn-ink">{warning}</p>
 			{/each}
 			{#if preview.credentials.length > 0}
 				<ul class="max-h-40 list-inside list-disc overflow-y-auto">
@@ -103,7 +103,8 @@
 				</ul>
 			{/if}
 			{#if done > 0}
-				<progress class="w-full" max={total} value={done}></progress>
+				<progress class="accent-accent w-full" aria-label="Průběh importu" max={total} value={done}
+				></progress>
 			{/if}
 		</div>
 	{/if}

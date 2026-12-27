@@ -1,6 +1,9 @@
 <script lang="ts">
 	import PageHeader from '#lib/components/layout/PageHeader.svelte';
+	import Avatar from '#lib/components/ui/Avatar.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import ContactCode from '#lib/components/ui/ContactCode.svelte';
 	import CopyButton from '#lib/components/ui/CopyButton.svelte';
 	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
@@ -61,90 +64,91 @@
 	<title>Kontakty - PassOwl</title>
 </svelte:head>
 
-<div class="space-y-6">
-	<PageHeader
-		title="Kontakty"
-		description="Porovnáním kódu si ověříte, že sdílíte s opravdovým člověkem a ne s podvrženým klíčem."
-	/>
+<PageHeader
+	title="Kontakty"
+	description="Porovnáním kódu si ověříte, že sdílíte s opravdovým člověkem a ne s podvrženým klíčem."
+/>
 
-	<section class="rounded-lg bg-white p-6 shadow">
-		<h2 class="text-lg font-medium text-gray-900">Váš kód</h2>
-		<p class="mt-1 text-sm text-gray-600">
-			Přečtěte ho kontaktu po telefonu nebo osobně. Není tajný, ale neposílejte ho přes PassOwl.
-		</p>
-		{#await ownCode then code}
-			<div class="mt-3 flex items-start gap-2">
-				<p class="font-mono" data-testid="own-code">{code}</p>
-				<CopyButton label="Kopírovat kód" value={code} />
-			</div>
-		{/await}
-	</section>
+<div class="mt-5 grid gap-5 lg:grid-cols-2 lg:items-start">
+	<div class="space-y-5">
+		<section class="card p-5">
+			<h2 class="text-lg font-bold">Váš kód</h2>
+			<p class="text-muted mt-1">
+				Přečtěte ho kontaktu po telefonu nebo osobně. Není tajný, ale neposílejte ho přes PassOwl.
+			</p>
+			{#await ownCode then code}
+				<div class="bg-sunken mt-3 flex items-center gap-2 rounded-lg py-1 pr-1 pl-3">
+					<div class="flex-1"><ContactCode {code} testid="own-code" /></div>
+					<CopyButton label="Kopírovat kód" value={code} />
+				</div>
+			{/await}
+		</section>
 
-	<section class="rounded-lg bg-white p-6 shadow">
-		<h2 class="text-lg font-medium text-gray-900">Ověřit kontakt</h2>
-		<form
-			class="mt-4 max-w-md space-y-4"
-			onsubmit={(event) => {
-				event.preventDefault();
-				find(username);
-			}}
-		>
-			<Input
-				id="contact-username"
-				label="Uživatelské jméno"
-				autocapitalize="off"
-				autocomplete="off"
-				required
-				bind:value={username}
-			/>
-			<Button type="submit" loading={busy && !found}>Zobrazit kód</Button>
-			{#if error}
-				<ErrorMessage message={error} />
-			{/if}
-		</form>
-
-		{#if found}
-			<div
-				class="mt-4 max-w-2xl space-y-3 rounded-md border p-4 text-sm {found.trust === 'changed'
-					? 'border-red-300 bg-red-50 text-red-800'
-					: 'border-blue-200 bg-blue-50 text-blue-800'}"
+		<section class="card p-5">
+			<h2 class="text-lg font-bold">Ověřit kontakt</h2>
+			<form
+				class="mt-3 space-y-4"
+				onsubmit={(event) => {
+					event.preventDefault();
+					find(username);
+				}}
 			>
-				{#if found.trust === 'changed'}
-					<p class="font-medium">Klíč uživatele {found.username} se od minula změnil.</p>
-					<p>
-						Stává se to, když si člověk účet smaže a založí znovu. Stejně by ale vypadal i podvod.
-						Nový kód přijměte, jen pokud vám ho přečte osobně nebo po telefonu.
-					</p>
-				{:else}
-					<p class="font-medium">Souhlasí tento kód s tím, který vidí {found.username}?</p>
+				<Input
+					id="contact-username"
+					label="Uživatelské jméno"
+					autocapitalize="off"
+					autocomplete="off"
+					required
+					bind:value={username}
+				/>
+				<Button type="submit" loading={busy && !found}>Zobrazit kód</Button>
+				{#if error}
+					<ErrorMessage message={error} />
 				{/if}
-				<p class="font-mono" data-testid="contact-code">{found.code}</p>
-				<Button
-					variant={found.trust === 'changed' ? 'danger' : 'primary'}
-					loading={busy}
-					onclick={confirmCode}
-				>
-					{found.trust === 'changed' ? 'Kód jsme porovnali, přijmout nový klíč' : 'Kód souhlasí'}
-				</Button>
-			</div>
-		{/if}
-	</section>
+			</form>
 
-	<section class="overflow-hidden rounded-lg bg-white shadow">
-		<h2 class="border-b border-gray-200 bg-gray-50 px-6 py-4 text-lg font-medium text-gray-900">
+			{#if found}
+				<div class="mt-4">
+					<Callout kind={found.trust === 'changed' ? 'danger' : 'info'}>
+						{#if found.trust === 'changed'}
+							<p class="font-semibold">Klíč uživatele {found.username} se od minula změnil.</p>
+							<p>
+								Stává se to, když si člověk účet smaže a založí znovu. Stejně by ale vypadal i
+								podvod. Nový kód přijměte, jen pokud vám ho přečte osobně nebo po telefonu.
+							</p>
+						{:else}
+							<p class="font-semibold">Souhlasí tento kód s tím, který vidí {found.username}?</p>
+						{/if}
+						<ContactCode code={found.code} />
+						<Button
+							variant={found.trust === 'changed' ? 'danger' : 'primary'}
+							loading={busy}
+							onclick={confirmCode}
+						>
+							{found.trust === 'changed'
+								? 'Kód jsme porovnali, přijmout nový klíč'
+								: 'Kód souhlasí'}
+						</Button>
+					</Callout>
+				</div>
+			{/if}
+		</section>
+	</div>
+
+	<section class="card overflow-hidden">
+		<h2 class="border-line border-b px-5 py-4 text-lg font-bold">
 			Známé kontakty ({list.length})
 		</h2>
 		{#if list.length === 0}
-			<p class="p-6 text-sm text-gray-500">
-				Kontakt se sem přidá, jakmile s někým začnete sdílet hesla.
-			</p>
+			<p class="text-muted p-5">Kontakt se sem přidá, jakmile s někým začnete sdílet hesla.</p>
 		{:else}
-			<ul class="divide-y divide-gray-200">
+			<ul class="divide-line divide-y">
 				{#each list as [name, contact] (name)}
-					<li class="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-						<div>
-							<p class="text-sm font-medium text-gray-900">{name}</p>
-							<p class="text-sm {contact.verified ? 'text-green-700' : 'text-gray-500'}">
+					<li class="flex items-center gap-3 px-5 py-3">
+						<Avatar username={name} />
+						<div class="min-w-0 flex-1">
+							<p class="truncate font-semibold">{name}</p>
+							<p class="text-sm {contact.verified ? 'text-ok-ink' : 'text-muted'}">
 								{contact.verified ? 'Ověřený' : 'Neověřený'} od {formatDate(contact.since)}
 							</p>
 						</div>

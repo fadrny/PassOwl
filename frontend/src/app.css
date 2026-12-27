@@ -1,39 +1,217 @@
 @import 'tailwindcss';
-@plugin '@tailwindcss/forms';
-
-.icon-sm-black {
-	margin-left: 8px;
-	color: black;
-	width: 13px;
-	height: 13px;
-	display: inline-block;
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
+@plugin '@tailwindcss/forms' {
+	strategy: 'base';
 }
 
-.icon-sm-lblue {
-	margin-left: 4px;
-	color: var(--color-blue-600);
-	width: 14px;
-	height: 14px;
-	display: inline-block;
+/*
+ * Barvy se jmenují podle účelu. Komponenty nikdy nepoužívají konkrétní odstín,
+ * takže světlý a tmavý vzhled jsou jen dvě sady hodnot níže.
+ */
+:root {
+	color-scheme: light;
+	--ground: #f6f6fb;
+	--surface: #ffffff;
+	--sunken: #eeeef6;
+	--ink: #1b1a33;
+	--muted: #5b5a76;
+	--line: #dfdfeb;
+	--field: #8786a3;
+	--accent: #4f46e5;
+	--accent-hover: #4338ca;
+	--accent-ink: #4338ca;
+	--accent-soft: #eceafe;
+	--danger: #c81e3a;
+	--danger-hover: #a3142d;
+	--danger-ink: #b01732;
+	--danger-soft: #fdebee;
+	--ok-ink: #116a3f;
+	--ok-soft: #e3f6ea;
+	--warn-ink: #7a4b00;
+	--warn-soft: #fdf2d6;
+	--moon: #d98a00;
+	--digit: #4338ca;
+	--symbol: #b01732;
+	--tile-l: 0.92;
+	--tile-ink-l: 0.4;
+	--shadow: 27 26 51;
 }
 
-.icon-logout {
-	margin-right: 8px;
-	color: var(--color-red-700);
-	width: 14px;
-	height: 14px;
-	display: inline-block;
+[data-theme='dark'] {
+	color-scheme: dark;
+	--ground: #131226;
+	--surface: #1c1b36;
+	--sunken: #26254a;
+	--ink: #eeedfb;
+	--muted: #b0aed0;
+	--line: #35345f;
+	--field: #7a78a6;
+	--accent: #5b52ea;
+	--accent-hover: #6d65f0;
+	--accent-ink: #b3b0ff;
+	--accent-soft: #2d2b62;
+	--danger: #c9294a;
+	--danger-hover: #d93d5d;
+	--danger-ink: #ff9fb0;
+	--danger-soft: #46182b;
+	--ok-ink: #7fdca9;
+	--ok-soft: #123b31;
+	--warn-ink: #f6cd74;
+	--warn-soft: #40310f;
+	--moon: #f5b83d;
+	--digit: #b3b0ff;
+	--symbol: #ff9fb0;
+	--tile-l: 0.36;
+	--tile-ink-l: 0.9;
+	--shadow: 0 0 0;
 }
 
-.icon-profile {
-	margin-right: 8px;
-	color: var(--color-gray-700);
-	width: 14px;
-	height: 14px;
-	display: inline-block;
+@theme inline {
+	--font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+	--color-ground: var(--ground);
+	--color-surface: var(--surface);
+	--color-sunken: var(--sunken);
+	--color-ink: var(--ink);
+	--color-muted: var(--muted);
+	--color-line: var(--line);
+	--color-field: var(--field);
+	--color-accent: var(--accent);
+	--color-accent-hover: var(--accent-hover);
+	--color-accent-ink: var(--accent-ink);
+	--color-accent-soft: var(--accent-soft);
+	--color-danger: var(--danger);
+	--color-danger-hover: var(--danger-hover);
+	--color-danger-ink: var(--danger-ink);
+	--color-danger-soft: var(--danger-soft);
+	--color-ok-ink: var(--ok-ink);
+	--color-ok-soft: var(--ok-soft);
+	--color-warn-ink: var(--warn-ink);
+	--color-warn-soft: var(--warn-soft);
+	--color-moon: var(--moon);
+	--color-digit: var(--digit);
+	--color-symbol: var(--symbol);
+	--shadow-card: 0 1px 2px rgb(var(--shadow) / 0.08), 0 1px 3px rgb(var(--shadow) / 0.06);
+	--shadow-float: 0 12px 32px rgb(var(--shadow) / 0.22);
 }
 
-/* Edge přidává vlastní tlačítko, aplikace už jedno má */
-input::-ms-reveal {
-	display: none;
+@layer base {
+	html {
+		background: var(--ground);
+	}
+
+	body {
+		min-height: 100dvh;
+		color: var(--ink);
+		font-family: var(--font-sans);
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--accent-ink);
+		outline-offset: 2px;
+	}
+
+	button:not(:disabled),
+	summary {
+		cursor: pointer;
+	}
+
+	/* Edge přidává vlastní tlačítko, aplikace už jedno má */
+	input::-ms-reveal {
+		display: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		::before,
+		::after,
+		::backdrop {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			transition: none !important;
+		}
+	}
+}
+
+@layer components {
+	.card {
+		border-radius: 0.75rem;
+		background: var(--surface);
+		box-shadow: var(--shadow-card);
+	}
+
+	.field {
+		display: block;
+		width: 100%;
+		min-height: 2.75rem;
+		border: 1px solid var(--field);
+		border-radius: 0.5rem;
+		background-color: var(--surface);
+		padding: 0.5rem 0.75rem;
+		color: var(--ink);
+		/* Menší písmo by na iPhonu při psaní přiblížilo stránku */
+		font-size: 1rem;
+	}
+
+	.field::placeholder {
+		color: var(--muted);
+		opacity: 1;
+	}
+
+	.field:focus {
+		border-color: var(--accent-ink);
+		outline: 2px solid var(--accent-ink);
+		outline-offset: -1px;
+		box-shadow: none;
+	}
+
+	.file-field {
+		margin-top: 0.375rem;
+		width: 100%;
+		min-height: 2.75rem;
+		color: var(--muted);
+	}
+
+	.file-field::file-selector-button {
+		margin-right: 0.75rem;
+		min-height: 2.75rem;
+		cursor: pointer;
+		border: 0;
+		border-radius: 0.5rem;
+		background: var(--accent-soft);
+		padding: 0 1rem;
+		color: var(--accent-ink);
+		font-weight: 600;
+	}
+
+	.link {
+		color: var(--accent-ink);
+		font-weight: 600;
+	}
+
+	.link:hover {
+		text-decoration: underline;
+	}
+
+	/* Písmeno místo ikony webu. Stahování ikon by cizí službě prozradilo, kde máte účty. */
+	.tile {
+		background: oklch(var(--tile-l) 0.06 var(--hue));
+		color: oklch(var(--tile-ink-l) 0.12 var(--hue));
+	}
+
+	.check {
+		width: 1.25rem;
+		height: 1.25rem;
+		flex-shrink: 0;
+		border: 1px solid var(--field);
+		border-radius: 0.25rem;
+		background-color: var(--surface);
+		color: var(--accent);
+	}
+
+	.check:checked {
+		border-color: var(--accent);
+		background-color: var(--accent);
+	}
 }
