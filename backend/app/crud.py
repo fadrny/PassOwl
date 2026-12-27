@@ -1,8 +1,11 @@
-from sqlalchemy.orm import Session
-from sqlalchemy import and_
-from . import database, schemas
-from typing import List, Optional
 import json
+from typing import Optional
+
+from sqlalchemy import and_, or_
+from sqlalchemy.orm import Session
+
+from . import database, schemas
+
 
 # User CRUD
 def get_user(db: Session, user_id: int):
@@ -14,7 +17,7 @@ def get_user_by_username(db: Session, username: str):
 
 
 def get_users(db: Session, skip: int = 0, limit: int = 100):
-    return db.query(database.User).offset(skip).limit(limit).all()
+    return db.query(database.User).order_by(database.User.id).offset(skip).limit(limit).all()
 
 
 def create_user(db: Session, user: schemas.UserCreate):
@@ -64,7 +67,8 @@ def create_role(db: Session, role_name: str):
 
 
 # Credential CRUD
-def get_credentials(db: Session, user_id: int, skip: int = 0, limit: int = 100, sort_by: str = None, sort_direction: str = None, filter_category: Optional[int] = None):
+def get_credentials(db: Session, user_id: int, skip: int = 0, limit: int = 100,
+                    sort_by: str = None, sort_direction: str = None, filter_category: Optional[int] = None):
     query = db.query(database.Credential).filter(
         database.Credential.user_id == user_id
     )
@@ -88,6 +92,9 @@ def get_credentials(db: Session, user_id: int, skip: int = 0, limit: int = 100, 
         else:
             # Default to ascending for name to maintain backward compatibility
             query = query.order_by(database.Credential.title.asc())
+
+    # The id breaks ties, otherwise pages could skip or repeat rows
+    query = query.order_by(database.Credential.id)
 
     # Get total count
     total = query.count()
@@ -187,7 +194,7 @@ def delete_credential(db: Session, credential_id: int, user_id: int):
 def get_secure_notes(db: Session, user_id: int, skip: int = 0, limit: int = 100):
     query = db.query(database.SecureNote).filter(
         database.SecureNote.user_id == user_id
-    )
+    ).order_by(database.SecureNote.updated_at.desc(), database.SecureNote.id)
 
     # Get total count
     total = query.count()
@@ -252,7 +259,7 @@ def delete_secure_note(db: Session, note_id: int, user_id: int):
 def get_categories(db: Session, user_id: int):
     return db.query(database.PasswordCategory).filter(
         database.PasswordCategory.user_id == user_id
-    ).all()
+    ).order_by(database.PasswordCategory.name, database.PasswordCategory.id).all()
 
 
 def get_category(db: Session, category_id: int, user_id: int):
@@ -303,7 +310,7 @@ def delete_category(db: Session, category_id: int, user_id: int):
 
 
 # AuditLog CRUD
-def create_audit_log(db: Session, user_id: Optional[int], action: str, resource_type: Optional[str] = None, 
+def create_audit_log(db: Session, user_id: Optional[int], action: str, resource_type: Optional[str] = None,
                     resource_id: Optional[str] = None, details: Optional[dict] = None):
     details_json = json.dumps(details) if details else None
 
@@ -324,12 +331,14 @@ def get_audit_logs(db: Session, skip: int = 0, limit: int = 100, user_id: Option
     query = db.query(database.AuditLog).outerjoin(
         database.User, database.AuditLog.user_id == database.User.id
     ).add_columns(database.User.username)
-    
+
     if user_id:
         query = query.filter(database.AuditLog.user_id == user_id)
-    
-    results = query.order_by(database.AuditLog.created_at.desc()).offset(skip).limit(limit).all()
-    
+
+    results = query.order_by(
+        database.AuditLog.created_at.desc(), database.AuditLog.id.desc()
+    ).offset(skip).limit(limit).all()
+
     audit_logs = []
     for audit_log, username in results:
         log_dict = {
@@ -343,7 +352,7 @@ def get_audit_logs(db: Session, skip: int = 0, limit: int = 100, user_id: Option
             "created_at": audit_log.created_at
         }
         audit_logs.append(schemas.AuditLog(**log_dict))
-    
+
     return audit_logs
 
 
@@ -351,7 +360,7 @@ def get_audit_logs(db: Session, skip: int = 0, limit: int = 100, user_id: Option
 def create_shared_credential(db: Session, shared_credential: schemas.SharedCredentialCreate, owner_user_id: int):
     # Ověř, že vlastník může sdílet toto heslo
     credential = db.query(database.Credential).filter(
-        and_(database.Credential.id == shared_credential.credential_id, 
+        and_(database.Credential.id == shared_credential.credential_id,
              database.Credential.user_id == owner_user_id)
     ).first()
 
@@ -394,7 +403,7 @@ def get_shared_credentials_received(db: Session, user_id: int, skip: int = 0, li
         database.User, database.SharedCredential.owner_user_id == database.User.id
     ).filter(
         database.SharedCredential.recipient_user_id == user_id
-    )
+    ).order_by(database.SharedCredential.created_at.desc(), database.SharedCredential.id)
 
     # Get total count
     total = query.count()
@@ -409,13 +418,14 @@ def get_shared_credentials_owned(db: Session, user_id: int):
         database.Credential, database.SharedCredential.credential_id == database.Credential.id
     ).filter(
         database.SharedCredential.owner_user_id == user_id
-    ).all()
+    ).order_by(database.SharedCredential.id).all()
 
 def delete_shared_credential(db: Session, shared_credential_id: int, user_id: int):
-    # User může smazat pouze své vlastní sdílení (jako owner)
+    # Sdílení může zrušit vlastník i příjemce
     db_shared = db.query(database.SharedCredential).filter(
         and_(database.SharedCredential.id == shared_credential_id,
-             database.SharedCredential.owner_user_id == user_id)
+             or_(database.SharedCredential.owner_user_id == user_id,
+                 database.SharedCredential.recipient_user_id == user_id))
     ).first()
 
     if db_shared:
@@ -430,30 +440,18 @@ def get_user_public_key(db: Session, user_id: int):
         return {"id": user.id, "username": user.username, "public_key": user.public_key}
     return None
 
-def search_users_by_username(db: Session, username_query: str, current_user_id: int, limit: int = 10):
+def find_user_for_sharing(db: Session, username: str, current_user_id: int):
+    """Exact match only, so nobody can browse the list of users."""
     return db.query(database.User).filter(
-        and_(
-            database.User.username.ilike(f"%{username_query}%"),
-            database.User.id != current_user_id  # Nevracet současného uživatele
-        )
-    ).limit(limit).all()
-
-# Currently not used in the codebase, but can be used for updating user keys in future
-def update_user_keys(db: Session, user_id: int, public_key: str, encrypted_private_key: str):
-    db_user = db.query(database.User).filter(database.User.id == user_id).first()
-    if db_user:
-        db_user.public_key = public_key
-        db_user.encrypted_private_key = encrypted_private_key
-        db.commit()
-        db.refresh(db_user)
-    return db_user
+        and_(database.User.username == username, database.User.id != current_user_id)
+    ).first()
 
 
 def get_shared_credential_users(db: Session, credential_id: int, owner_user_id: int):
     """Získá seznam uživatelů, se kterými je sdíleno dané heslo"""
     # Ověř, že vlastník může vidět toto heslo
     credential = db.query(database.Credential).filter(
-        and_(database.Credential.id == credential_id, 
+        and_(database.Credential.id == credential_id,
              database.Credential.user_id == owner_user_id)
     ).first()
 
@@ -487,7 +485,7 @@ def delete_shared_credential_by_ids(db: Session, credential_id: int, recipient_u
     """Smaže sdílení hesla podle ID hesla a ID příjemce"""
     # Ověř, že vlastník může smazat toto sdílení
     credential = db.query(database.Credential).filter(
-        and_(database.Credential.id == credential_id, 
+        and_(database.Credential.id == credential_id,
              database.Credential.user_id == owner_user_id)
     ).first()
 
@@ -508,12 +506,12 @@ def delete_shared_credential_by_ids(db: Session, credential_id: int, recipient_u
     return False
 
 
-def update_shared_credential(db: Session, credential_id: int, recipient_user_id: int, owner_user_id: int, 
+def update_shared_credential(db: Session, credential_id: int, recipient_user_id: int, owner_user_id: int,
                             shared_credential: schemas.SharedCredentialUpdate):
     """Aktualizuje sdílené heslo"""
     # Ověř, že vlastník může aktualizovat toto sdílení
     credential = db.query(database.Credential).filter(
-        and_(database.Credential.id == credential_id, 
+        and_(database.Credential.id == credential_id,
              database.Credential.user_id == owner_user_id)
     ).first()
 

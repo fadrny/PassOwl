@@ -9,6 +9,7 @@ DROP TABLE IF EXISTS password_categories CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
 DROP TABLE IF EXISTS roles CASCADE;
 DROP TABLE IF EXISTS audit_logs CASCADE;
+DROP TABLE IF EXISTS rate_limits CASCADE;
 
 -- Create roles table
 CREATE TABLE roles (
@@ -97,6 +98,15 @@ CREATE TABLE audit_logs
 );
 
 CREATE INDEX ix_audit_logs_id ON audit_logs(id);
+
+-- Attempt counters for rate limiting, the bucket is a keyed hash
+CREATE TABLE rate_limits (
+    bucket VARCHAR(64) PRIMARY KEY,
+    hits INTEGER NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+CREATE INDEX ix_rate_limits_expires_at ON rate_limits(expires_at);
 
 -- Create secure_notes table
 CREATE TABLE secure_notes (

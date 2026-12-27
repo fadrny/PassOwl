@@ -1,38 +1,40 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from .routers import auth, users, credentials, secure_notes, categories, admin, sharing
-from .database import engine, Base
-import os
-from dotenv import load_dotenv
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 
-load_dotenv()
+from .body_limit import BodyLimitMiddleware
+from .config import get_settings
+from .database import Base, engine
+from .routers import admin, auth, categories, credentials, secure_notes, sharing, users
+
+MAX_BODY_BYTES = 2 * 1024 * 1024
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(
-    title="PassOwl API",
-    description="Backend pro aplikaci PassOwl",
-    version="1.0.0"
-)
+app = FastAPI(title="PassOwl API", description="Backend pro aplikaci PassOwl", version="1.1.0")
 
-# Configure CORS
+app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_BODY_BYTES)
+# Added last so it is outermost and error responses carry CORS headers too.
+# Authentication uses a bearer token, so browsers never need to send credentials.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("ALLOWED_ORIGINS", "*").split(","),
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=get_settings().allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["Retry-After"],
 )
 
-# Include routers
-app.include_router(auth.router)
-app.include_router(users.router)
-app.include_router(credentials.router)
-app.include_router(secure_notes.router)
-app.include_router(categories.router)
-app.include_router(admin.router)
-app.include_router(sharing.router)
+
+@app.exception_handler(IntegrityError)
+def integrity_error(_request: Request, _error: IntegrityError):
+    return JSONResponse({"detail": "This record already exists"}, status_code=409)
+
+
+for module in (auth, users, credentials, secure_notes, categories, admin, sharing):
+    app.include_router(module.router)
 
 
 @app.get("/")

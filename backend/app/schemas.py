@@ -1,6 +1,30 @@
-from pydantic import BaseModel, ConfigDict
-from typing import Optional, List, ForwardRef
 from datetime import datetime
+from typing import Annotated, ForwardRef, List, Optional
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+
+# Bounds for everything a client can store. Ciphertext limits leave room for base64 overhead.
+NewUsername = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[a-z0-9._-]{3,32}$"),
+]
+LookupUsername = Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)]
+ShortText = Annotated[str, StringConstraints(max_length=512)]
+KeyText = Annotated[str, StringConstraints(max_length=8192)]
+CipherText = Annotated[str, StringConstraints(max_length=1_500_000)]
+Iv = Annotated[str, StringConstraints(max_length=24)]
+
+
+def _http_url(value: Optional[str]) -> Optional[str]:
+    if value and not value.lower().startswith(("http://", "https://")):
+        raise ValueError("Only http and https addresses are allowed")
+    return value
+
+
+WebUrl = Annotated[Optional[str], Field(max_length=2048), AfterValidator(_http_url)]
+CategoryName = Annotated[str, StringConstraints(min_length=1, max_length=100)]
+ColorHex = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
+CategoryIds = Annotated[List[int], Field(max_length=50)]
 
 
 # Forward reference declarations
@@ -14,21 +38,21 @@ class UserBase(BaseModel):
 
 
 class UserCreate(BaseModel):
-    username: str
-    login_password_hash: str
-    login_salt: str
-    encryption_salt: str
-    public_key: str
-    encrypted_private_key: str
+    username: NewUsername
+    login_password_hash: ShortText
+    login_salt: ShortText
+    encryption_salt: ShortText
+    public_key: KeyText
+    encrypted_private_key: KeyText
 
 
 class UserLogin(BaseModel):
-    username: str
-    login_password_hash: str
+    username: LookupUsername
+    login_password_hash: ShortText
 
 
 class UserUpdate(BaseModel):
-    avatar_url: Optional[str] = None
+    avatar_url: ShortText
 
 
 # Role schemas
@@ -50,8 +74,12 @@ class User(UserBase):
     avatar_url: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    encrypted_private_key: str
     roles: List[Role] = []
+
+
+class CurrentUser(User):
+    """Only ever returned to the account's owner."""
+    encrypted_private_key: str
 
 
 # PasswordCategory schemas
@@ -60,13 +88,14 @@ class PasswordCategoryBase(BaseModel):
     color_hex: Optional[str] = None
 
 
-class PasswordCategoryCreate(PasswordCategoryBase):
-    pass
+class PasswordCategoryCreate(BaseModel):
+    name: CategoryName
+    color_hex: Optional[ColorHex] = None
 
 
 class PasswordCategoryUpdate(BaseModel):
-    name: Optional[str] = None
-    color_hex: Optional[str] = None
+    name: Optional[CategoryName] = None
+    color_hex: Optional[ColorHex] = None
 
 
 class PasswordCategory(PasswordCategoryBase):
@@ -87,17 +116,22 @@ class CredentialBase(BaseModel):
     encryption_iv: str
 
 
-class CredentialCreate(CredentialBase):
-    category_ids: List[int] = []
+class CredentialCreate(BaseModel):
+    title: ShortText
+    url: WebUrl = None
+    username: ShortText
+    encrypted_data: CipherText
+    encryption_iv: Iv
+    category_ids: CategoryIds = []
 
 
 class CredentialUpdate(BaseModel):
-    title: Optional[str] = None
-    url: Optional[str] = None
-    username: Optional[str] = None
-    encrypted_data: Optional[str] = None
-    encryption_iv: Optional[str] = None
-    category_ids: Optional[List[int]] = None
+    title: Optional[ShortText] = None
+    url: WebUrl = None
+    username: Optional[ShortText] = None
+    encrypted_data: Optional[CipherText] = None
+    encryption_iv: Optional[Iv] = None
+    category_ids: Optional[CategoryIds] = None
 
 
 class Credential(CredentialBase):
@@ -117,14 +151,16 @@ class SecureNoteBase(BaseModel):
     encryption_iv: str
 
 
-class SecureNoteCreate(SecureNoteBase):
-    pass
+class SecureNoteCreate(BaseModel):
+    encrypted_title: KeyText
+    encrypted_content: CipherText
+    encryption_iv: Iv
 
 
 class SecureNoteUpdate(BaseModel):
-    encrypted_title: Optional[str] = None
-    encrypted_content: Optional[str] = None
-    encryption_iv: Optional[str] = None
+    encrypted_title: Optional[KeyText] = None
+    encrypted_content: Optional[CipherText] = None
+    encryption_iv: Optional[Iv] = None
 
 
 class SecureNote(SecureNoteBase):
@@ -159,11 +195,6 @@ class Token(BaseModel):
     token_type: str
 
 
-class TokenData(BaseModel):
-    username: Optional[str] = None
-    roles: List[str] = []
-
-
 # Additional schemas for salt endpoint
 class UserSalts(BaseModel):
     login_salt: str
@@ -174,9 +205,9 @@ class UserSalts(BaseModel):
 class SharedCredentialCreate(BaseModel):
     credential_id: int
     recipient_user_id: int
-    encrypted_sharing_key: str
-    encrypted_shared_data: str
-    sharing_iv: str
+    encrypted_sharing_key: KeyText
+    encrypted_shared_data: CipherText
+    sharing_iv: Iv
 
 
 class SharedCredentialResponse(BaseModel):
@@ -195,8 +226,7 @@ class SharedCredentialResponse(BaseModel):
     credential_username: str
     owner_username: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Nové schéma pro získání veřejného klíče
@@ -205,15 +235,14 @@ class UserPublicKey(BaseModel):
     username: str
     public_key: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Schéma pro aktualizaci sdíleného hesla
 class SharedCredentialUpdate(BaseModel):
-    encrypted_sharing_key: str
-    encrypted_shared_data: str
-    sharing_iv: str
+    encrypted_sharing_key: KeyText
+    encrypted_shared_data: CipherText
+    sharing_iv: Iv
 
 
 # Schéma pro uživatele se kterým je sdíleno heslo
@@ -226,8 +255,7 @@ class SharedUserResponse(BaseModel):
     sharing_iv: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Pagination response schemas with total count

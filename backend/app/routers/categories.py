@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
 from typing import List
-from .. import crud, schemas, database, auth
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from .. import auth, crud, database, schemas
 
 router = APIRouter(prefix="/categories", tags=["categories"])
 
@@ -34,7 +36,7 @@ def create_category(
     db: Session = Depends(database.get_db)
 ):
     db_category = crud.create_category(db=db, category=category, user_id=current_user.id)
-    
+
     # Log category creation
     crud.create_audit_log(
         db=db,
@@ -43,7 +45,7 @@ def create_category(
         resource_type="category",
         resource_id=str(db_category.id)
     )
-    
+
     return db_category
 
 
@@ -57,7 +59,7 @@ def update_category(
     db_category = crud.update_category(db, category_id=category_id, user_id=current_user.id, category=category)
     if db_category is None:
         raise HTTPException(status_code=404, detail="Category not found")
-    
+
     # Log category update
     crud.create_audit_log(
         db=db,
@@ -66,7 +68,7 @@ def update_category(
         resource_type="category",
         resource_id=str(category_id)
     )
-    
+
     return db_category
 
 
@@ -79,7 +81,7 @@ def delete_category(
     success = crud.delete_category(db, category_id=category_id, user_id=current_user.id)
     if not success:
         raise HTTPException(status_code=404, detail="Category not found")
-    
+
     # Log category deletion
     crud.create_audit_log(
         db=db,
@@ -88,5 +90,5 @@ def delete_category(
         resource_type="category",
         resource_id=str(category_id)
     )
-    
+
     return {"message": "Category deleted successfully"}

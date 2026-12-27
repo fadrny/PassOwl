@@ -1,22 +1,28 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import List, Optional
-from .. import crud, schemas, database, auth
+
+from .. import auth, crud, database, schemas
+from ..paging import Limit, Skip
 
 router = APIRouter(prefix="/credentials", tags=["credentials"])
 
 
 @router.get("/", response_model=schemas.CredentialListResponse)
 def get_credentials(
-    skip: int = 0,
-    limit: int = 100,
+    skip: Skip = 0,
+    limit: Limit = 100,
     sort_by: str = None,
     sort_direction: str = None,
     filter_category: Optional[int] = None,
     current_user: database.User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db)
 ):
-    result = crud.get_credentials(db, user_id=current_user.id, skip=skip, limit=limit, sort_by=sort_by, sort_direction=sort_direction, filter_category=filter_category)
+    result = crud.get_credentials(
+        db, user_id=current_user.id, skip=skip, limit=limit,
+        sort_by=sort_by, sort_direction=sort_direction, filter_category=filter_category
+    )
     return schemas.CredentialListResponse(items=result["items"], total=result["total"])
 
 
@@ -60,9 +66,9 @@ def update_credential(
     db: Session = Depends(database.get_db)
 ):
     db_credential = crud.update_credential(
-        db=db, 
-        credential_id=credential_id, 
-        user_id=current_user.id, 
+        db=db,
+        credential_id=credential_id,
+        user_id=current_user.id,
         credential=credential
     )
     if db_credential is None:

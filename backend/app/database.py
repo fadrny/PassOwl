@@ -1,16 +1,21 @@
-from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, ForeignKey, Table, Boolean, UniqueConstraint
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker, relationship
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    create_engine,
+)
+from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from sqlalchemy.sql import func
-import os
-from dotenv import load_dotenv
 
-load_dotenv()
-
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://username:password@localhost:5432/passowl")
+from .config import get_settings
 
 engine = create_engine(
-    DATABASE_URL,
+    get_settings().database_url,
     pool_pre_ping=True,  # Should handle scale-to-zero
     connect_args={
         "connect_timeout": 30,
@@ -52,8 +57,10 @@ class User(Base):
     credentials = relationship("Credential", back_populates="owner", cascade="all, delete-orphan")
     secure_notes = relationship("SecureNote", back_populates="owner", cascade="all, delete-orphan")
     categories = relationship("PasswordCategory", back_populates="owner", cascade="all, delete-orphan")
-    shared_credentials_owned = relationship("SharedCredential", foreign_keys="SharedCredential.owner_user_id", back_populates="owner")
-    shared_credentials_received = relationship("SharedCredential", foreign_keys="SharedCredential.recipient_user_id", back_populates="recipient")
+    shared_credentials_owned = relationship(
+        "SharedCredential", foreign_keys="SharedCredential.owner_user_id", back_populates="owner")
+    shared_credentials_received = relationship(
+        "SharedCredential", foreign_keys="SharedCredential.recipient_user_id", back_populates="recipient")
 
 
 class Role(Base):
@@ -149,6 +156,15 @@ class SharedCredential(Base):
     __table_args__ = (
         UniqueConstraint('credential_id', 'recipient_user_id', name='unique_credential_recipient'),
     )
+
+
+class RateLimit(Base):
+    """Attempt counters, see throttle.py. The bucket is a keyed hash."""
+    __tablename__ = "rate_limits"
+
+    bucket = Column(String(64), primary_key=True)
+    hits = Column(Integer, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
 
 
 def get_db():

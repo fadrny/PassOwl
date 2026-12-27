@@ -1,15 +1,16 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import List
-from .. import crud, schemas, database, auth
+
+from .. import auth, crud, database, schemas
+from ..paging import Limit, Skip
 
 router = APIRouter(prefix="/secure-notes", tags=["secure-notes"])
 
 
 @router.get("/", response_model=schemas.SecureNoteListResponse)
 def get_secure_notes(
-    skip: int = 0,
-    limit: int = 100,
+    skip: Skip = 0,
+    limit: Limit = 100,
     current_user: database.User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db)
 ):
