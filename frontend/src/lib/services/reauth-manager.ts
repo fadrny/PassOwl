@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 import { encryptionKeyManager } from './encryption-key-manager';
-import { AuthStore } from '$lib/stores/auth';
+import { AuthStore } from '#lib/stores/auth.ts';
 import { goto } from '$app/navigation';
 
 class ReauthManager {

@@ -1,6 +1,6 @@
 import { api } from './api-client';
 import type { UserStats } from './api';
-import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '$lib/types/api';
+import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '#lib/types/api.ts';
 
 export class StatsManager {
 	/**

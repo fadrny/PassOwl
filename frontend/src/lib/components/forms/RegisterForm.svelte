@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { browser } from '$app/environment';
-	import { AuthService } from '$lib/services/auth';
-	import { validateRegisterCredentials } from '$lib/utils/validation';
-	import Button from '$lib/components/ui/Button.svelte';
-	import Input from '$lib/components/ui/Input.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
-	import type { RegisterCredentials } from '$lib/types/auth';
+	import { browser } from '$app/env';
+	import { AuthService } from '#lib/services/auth.ts';
+	import { validateRegisterCredentials } from '#lib/utils/validation.ts';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Input from '#lib/components/ui/Input.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
+	import type { RegisterCredentials } from '#lib/types/auth.ts';
 
 	let credentials: RegisterCredentials = $state({
 		username: '',

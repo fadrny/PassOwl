@@ -1,18 +1,16 @@
 <script lang="ts">
-	import { PasswordManager } from '$lib/services/password-manager';
-	import type { PasswordCreateData } from '$lib/services/password-manager';
-	import type { PasswordCategory } from '$lib/services/api';
-	import { reauthManager } from '$lib/services/reauth-manager';
-	import Modal from '$lib/components/modals/Modal.svelte';
-	import Button from '$lib/components/ui/Button.svelte';
-	import Input from '$lib/components/ui/Input.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
-	import CategorySelect from '$lib/components/ui/CategorySelect.svelte';
+	import { PasswordManager } from '#lib/services/password-manager.ts';
+	import type { PasswordCreateData } from '#lib/services/password-manager.ts';
+	import { reauthManager } from '#lib/services/reauth-manager.ts';
+	import Modal from '#lib/components/modals/Modal.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Input from '#lib/components/ui/Input.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
+	import CategorySelect from '#lib/components/ui/CategorySelect.svelte';
 
 	interface Props {
 		open: boolean;
 		onClose: () => void;
-		categories?: PasswordCategory[];
 		onPasswordAdded?: () => void;
 	}
 
@@ -167,7 +165,8 @@
 		</div>
 
 		<Input
-			type="url"
+			type="text"
+			inputmode="url"
 			name="url"
 			id="url"
 			label="URL"

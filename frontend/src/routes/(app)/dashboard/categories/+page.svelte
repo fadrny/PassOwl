@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { CategoryManager } from '$lib/services/category-manager';
-	import type { PasswordCategory } from '$lib/services/api';
-	import CategoriesTable from '$lib/components/tables/CategoriesTable.svelte';
-	import AddCategoryModal from '$lib/components/modals/AddCategoryModal.svelte';
-	import EditCategoryModal from '$lib/components/modals/EditCategoryModal.svelte';
-	import PageHeader from '$lib/components/layout/PageHeader.svelte';
-	import Button from '$lib/components/ui/Button.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
+	import { CategoryManager } from '#lib/services/category-manager.ts';
+	import type { PasswordCategory } from '#lib/services/api.ts';
+	import CategoriesTable from '#lib/components/tables/CategoriesTable.svelte';
+	import AddCategoryModal from '#lib/components/modals/AddCategoryModal.svelte';
+	import EditCategoryModal from '#lib/components/modals/EditCategoryModal.svelte';
+	import PageHeader from '#lib/components/layout/PageHeader.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
 
 	// State
 	let categories: PasswordCategory[] = $state([]);

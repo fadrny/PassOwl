@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { browser } from '$app/environment';
-	import { AuthService } from '$lib/services/auth';
-	import { AuthStore } from '$lib/stores/auth';
-	import { validateLoginCredentials } from '$lib/utils/validation';
-	import Button from '$lib/components/ui/Button.svelte';
-	import Input from '$lib/components/ui/Input.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
-	import type { LoginCredentials } from '$lib/types/auth';
+	import { browser } from '$app/env';
+	import { AuthService } from '#lib/services/auth.ts';
+	import { AuthStore } from '#lib/stores/auth.ts';
+	import { validateLoginCredentials } from '#lib/utils/validation.ts';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Input from '#lib/components/ui/Input.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
+	import type { LoginCredentials } from '#lib/types/auth.ts';
 
 	interface Props {
 		showSuccessMessage?: boolean;
@@ -60,7 +60,7 @@
 					fill-rule="evenodd"
 					d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.236 4.53L7.53 10.23a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z"
 					clip-rule="evenodd"
-				/>
+				></path>
 			</svg>
 			<div class="ml-3">
 				<p class="text-sm font-medium text-green-800">

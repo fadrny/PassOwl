@@ -3,7 +3,7 @@
 	import '../../app.css';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { authUser, AuthStore } from '$lib/stores/auth.js';
+	import { authUser, AuthStore } from '#lib/stores/auth.js';
 
 	let { children }: { children: Snippet } = $props();
 

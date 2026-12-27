@@ -3,8 +3,8 @@
 	import Button from '../ui/Button.svelte';
 	import Input from '../ui/Input.svelte';
 	import ErrorMessage from '../ui/ErrorMessage.svelte';
-	import { SharingManager } from '$lib/services/sharing-manager';
-	import type { SharedUserResponse } from '$lib/services/api';
+	import { SharingManager } from '#lib/services/sharing-manager.ts';
+	import type { SharedUserResponse } from '#lib/services/api.ts';
 
 	interface Props {
 		open: boolean;
@@ -35,7 +35,7 @@
 
 	// Debounced search
 	$effect(() => {
-		if (searchQuery.length >= 2) {
+		if (searchQuery.trim().length >= 3) {
 			clearTimeout(searchTimeout);
 			searchTimeout = setTimeout(async () => {
 				await searchUsers();
@@ -79,11 +79,11 @@
 	}
 
 	async function searchUsers() {
-		if (searchQuery.length < 2) return;
+		if (searchQuery.trim().length < 3) return;
 
 		searchLoading = true;
 		try {
-			const result = await SharingManager.searchUsers(searchQuery);
+			const result = await SharingManager.searchUsers(searchQuery.trim().toLowerCase());
 			if (result.error) {
 				errors = [result.error.detail];
 				return;
@@ -233,11 +233,11 @@
 			<div class="relative">
 				<Input
 					type="text"
-					label="Vyhledat uživatele"
+					label="Uživatelské jméno"
 					bind:value={searchQuery}
 					onkeydown={handleKeydown}
 					disabled={loading}
-					placeholder="Začněte psát jméno uživatele..."
+					placeholder="Zadejte celé jméno uživatele"
 				/>
 
 				{#if searchLoading}

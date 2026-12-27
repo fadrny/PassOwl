@@ -3,10 +3,10 @@
 	import '../../../app.css';
 	import { onMount, onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { authUser, AuthStore } from '$lib/stores/auth.js';
-	import Navigation from '$lib/components/layout/Navigation.svelte';
-	import ReauthModal from '$lib/components/modals/ReauthModal.svelte';
-	import { reauthManager } from '$lib/services/reauth-manager';
+	import { authUser, AuthStore } from '#lib/stores/auth.js';
+	import Navigation from '#lib/components/layout/Navigation.svelte';
+	import ReauthModal from '#lib/components/modals/ReauthModal.svelte';
+	import { reauthManager } from '#lib/services/reauth-manager.ts';
 
 	let { children }: { children: Snippet } = $props();
 

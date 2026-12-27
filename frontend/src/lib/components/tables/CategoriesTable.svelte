@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Button from '$lib/components/ui/Button.svelte';
-	import { getCategoryColorName, getSafeColor } from '$lib/config/category-colors';
-	import type { PasswordCategory } from '$lib/services/api';
+	import Button from '#lib/components/ui/Button.svelte';
+	import { getCategoryColorName, getSafeColor } from '#lib/config/category-colors.ts';
+	import type { PasswordCategory } from '#lib/services/api.ts';
 
 	interface Props {
 		categories: PasswordCategory[];

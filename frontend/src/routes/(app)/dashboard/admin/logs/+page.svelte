@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { AuditManager } from '$lib/services/audit-manager';
-	import type { AuditLog } from '$lib/services/api';
-	import PageHeader from '$lib/components/layout/PageHeader.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
+	import { AuditManager } from '#lib/services/audit-manager.ts';
+	import type { AuditLog } from '#lib/services/api.ts';
+	import PageHeader from '#lib/components/layout/PageHeader.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
 
 	// Stavy
 	let logs: AuditLog[] = $state([]);

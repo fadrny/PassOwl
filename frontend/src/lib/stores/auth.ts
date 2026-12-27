@@ -1,7 +1,7 @@
 import { writable } from 'svelte/store';
-import { browser } from '$app/environment';
-import { encryptionKeyManager } from '$lib/services/encryption-key-manager';
-import type { AuthUser } from '$lib/types/auth';
+import { browser } from '$app/env';
+import { encryptionKeyManager } from '#lib/services/encryption-key-manager.ts';
+import type { AuthUser } from '#lib/types/auth.ts';
 
 // Auth state
 export const authUser = writable<AuthUser>({
@@ -31,7 +31,7 @@ export class AuthStore {
 
 		if (token && username) {
 			// Dynamický import api klienta
-			import('$lib/services/api-client').then(({ api }) => {
+			import('#lib/services/api-client.ts').then(({ api }) => {
 				api.setSecurityData(token);
 
 				// Načteme aktuální informace o uživateli z API
@@ -53,8 +53,11 @@ export class AuthStore {
 		if (!browser) return;
 
 		try {
-			const { api } = await import('$lib/services/api-client');
+			const { api } = await import('#lib/services/api-client.ts');
 			const userInfo = await api.users.getCurrentUserInfoUsersMeGet();
+
+			const isAdmin = userInfo.data.roles?.some((role) => role.name === 'admin') ?? false;
+			authUser.update((user) => ({ ...user, isAdmin }));
 
 			// Aktualizace avatar URL pokud se liší
 			if (userInfo.data.avatar_url) {
@@ -83,7 +86,7 @@ export class AuthStore {
 		}
 
 		// Dynamický import api klienta
-		import('$lib/services/api-client').then(({ api }) => {
+		import('#lib/services/api-client.ts').then(({ api }) => {
 			api.setSecurityData(token);
 		});
 
@@ -123,7 +126,7 @@ export class AuthStore {
 		encryptionKeyManager.clearKey();
 
 		// Dynamický import api klienta
-		import('$lib/services/api-client').then(({ api }) => {
+		import('#lib/services/api-client.ts').then(({ api }) => {
 			api.setSecurityData(null);
 		});
 

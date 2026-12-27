@@ -7,7 +7,8 @@ export interface ApiErrorLike {
 	status?: number;
 	message?: string;
 	error?: {
-		detail?: string;
+		// Chyby validace (422) vrací FastAPI jako pole
+		detail?: string | { loc?: (string | number)[]; msg?: string }[];
 	};
 }
 
@@ -22,7 +23,16 @@ export function getApiErrorStatus(error: unknown): number | undefined {
 
 export function getApiErrorDetail(error: unknown, fallback: string): string {
 	const candidate = error as ApiErrorLike;
-	return candidate?.error?.detail || candidate?.message || fallback;
+	if (candidate?.status === 429) {
+		return 'Příliš mnoho pokusů. Počkejte prosím několik minut a zkuste to znovu.';
+	}
+
+	const detail = candidate?.error?.detail;
+	if (Array.isArray(detail)) {
+		const fields = [...new Set(detail.map((item) => item.loc?.at(-1)).filter(Boolean))];
+		return fields.length ? `Neplatná hodnota: ${fields.join(', ')}` : fallback;
+	}
+	return detail || candidate?.message || fallback;
 }
 
 export function toApiError(

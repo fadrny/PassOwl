@@ -1,12 +1,12 @@
 import { Api } from './api';
-import { env } from '$env/dynamic/public';
-import { browser } from '$app/environment';
+import { PUBLIC_API_URL } from '$app/env/public';
+import { browser } from '$app/env';
 
 /**
  * Globální instance API klienta s automatickou autentizací
  */
 export const api = new Api({
-	baseUrl: env.PUBLIC_API_URL || 'http://localhost:8000',
+	baseUrl: PUBLIC_API_URL,
 	securityWorker: (token: string | null) => {
 		if (token) {
 			return {

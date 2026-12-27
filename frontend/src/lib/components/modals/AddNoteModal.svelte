@@ -1,9 +1,9 @@
 <script lang="ts">
 	import Modal from './Modal.svelte';
-	import Input from '$lib/components/ui/Input.svelte';
-	import Button from '$lib/components/ui/Button.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
-	import { NotesManager, type NoteCreateData } from '$lib/services/notes-manager';
+	import Input from '#lib/components/ui/Input.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
+	import { NotesManager, type NoteCreateData } from '#lib/services/notes-manager.ts';
 
 	interface Props {
 		open: boolean;

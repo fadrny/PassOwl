@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import DashboardCard from '$lib/components/layout/DashboardCard.svelte';
+	import DashboardCard from '#lib/components/layout/DashboardCard.svelte';
 	import { goto } from '$app/navigation';
-	import { StatsManager } from '$lib/services/stats-manager';
-	import type { UserStats } from '$lib/services/api';
+	import { StatsManager } from '#lib/services/stats-manager.ts';
+	import type { UserStats } from '#lib/services/api.ts';
 
 	let stats: UserStats | null = $state(null);
 	let loading = $state(true);
@@ -112,8 +112,9 @@
 						<h3 class="text-sm font-medium text-blue-800">Sdílená hesla</h3>
 						<div class="mt-1 text-sm text-blue-700">
 							<p>
-								S vámi je sdíleno <span class="font-semibold">{stats.shared_credentials_count}</span
-								>
+								S vámi je sdíleno <span class="font-semibold">
+									{stats.shared_credentials_count}
+								</span>
 								{#if stats.shared_credentials_count === 1}
 									heslo
 								{:else if stats.shared_credentials_count >= 2 && stats.shared_credentials_count <= 4}

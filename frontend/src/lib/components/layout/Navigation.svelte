@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { AuthStore, authUser } from '$lib/stores/auth';
+	import { AuthStore, authUser } from '#lib/stores/auth.ts';
 	import { goto } from '$app/navigation';
+	import Avatar from '../ui/Avatar.svelte';
 	import AvatarUploadModal from '../modals/AvatarUploadModal.svelte';
 	import MdHighlightOff from 'svelte-icons/md/MdHighlightOff.svelte';
 	import MdPhotoFilter from 'svelte-icons/md/MdPhotoFilter.svelte';
@@ -37,16 +38,8 @@
 	function handleGoToLogs(event: Event) {
 		event.preventDefault();
 		event.stopPropagation();
-		goto('dashboard/admin/logs');
+		goto('/dashboard/admin/logs');
 		closeDropdown();
-	}
-
-	function getAvatarSrc() {
-		if ($authUser.avatarUrl) {
-			return $authUser.avatarUrl;
-		}
-		// Pokud není avatar, použijeme defaultní obrázek
-		return `https://ui-avatars.com/api/?name=${encodeURIComponent($authUser.username)}&background=6366f1&color=fff&size=40`;
 	}
 
 	// Globální listener pro zavření dropdownu při kliknutí mimo
@@ -90,12 +83,9 @@
 						class="flex items-center rounded-full p-1 transition-colors duration-150 hover:bg-gray-100"
 						aria-expanded={showDropdown}
 						aria-haspopup="true"
+						aria-label="Nabídka účtu"
 					>
-						<img
-							src={getAvatarSrc()}
-							alt="Profilový obrázek"
-							class="h-8 w-8 rounded-full object-cover"
-						/>
+						<Avatar username={$authUser.username} url={$authUser.avatarUrl} />
 					</button>
 
 					{#if showDropdown}
@@ -109,13 +99,15 @@
 								<div class="icon-profile"><MdPhotoFilter /></div>
 								Změnit obrázek
 							</button>
-							<button
-								onclick={handleGoToLogs}
-								class="flex w-full items-center px-4 py-2 text-sm text-red-700 transition-colors duration-150 hover:bg-red-50"
-							>
-								<div class="icon-profile"><MdDescription /></div>
-								Logy
-							</button>
+							{#if $authUser.isAdmin}
+								<button
+									onclick={handleGoToLogs}
+									class="flex w-full items-center px-4 py-2 text-sm text-red-700 transition-colors duration-150 hover:bg-red-50"
+								>
+									<div class="icon-profile"><MdDescription /></div>
+									Logy
+								</button>
+							{/if}
 							<button
 								onclick={handleLogout}
 								class="flex w-full items-center px-4 py-2 text-sm text-red-700 transition-colors duration-150 hover:bg-red-50"

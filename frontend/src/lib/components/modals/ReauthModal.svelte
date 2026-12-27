@@ -4,7 +4,7 @@
 	import Input from '../ui/Input.svelte';
 	import Button from '../ui/Button.svelte';
 	import ErrorMessage from '../ui/ErrorMessage.svelte';
-	import { AuthService } from '$lib/services/auth';
+	import { AuthService } from '#lib/services/auth.ts';
 
 	interface Props {
 		open: boolean;

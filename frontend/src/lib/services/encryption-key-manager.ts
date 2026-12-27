@@ -1,4 +1,4 @@
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { generateEncryptionKey, decryptPrivateKey } from './crypto';
 import { api } from './api-client';
 
@@ -22,7 +22,7 @@ class EncryptionKeyManager {
 			// Pokud není salt předán jako parametr, zkus ho získat z localStorage
 			let salt = encryptionSalt;
 			if (!salt) {
-				const { AuthStore } = await import('$lib/stores/auth');
+				const { AuthStore } = await import('#lib/stores/auth.ts');
 				salt = AuthStore.getEncryptionSalt() || undefined;
 			}
 
@@ -36,7 +36,6 @@ class EncryptionKeyManager {
 			// Současně dešifruj a ulož privátní klíč
 			await this.deriveAndStorePrivateKey(masterPassword, salt);
 
-			console.log('Šifrovací klíč byl úspěšně odvozen a uložen do paměti');
 			return true;
 		} catch (error) {
 			console.error('Chyba při odvození šifrovacího klíče:', error);
@@ -58,7 +57,6 @@ class EncryptionKeyManager {
 			const user = userResponse.data;
 
 			if (!user.encrypted_private_key) {
-				console.log('Uživatel nemá vygenerované asymetrické klíče');
 				return;
 			}
 
@@ -72,9 +70,8 @@ class EncryptionKeyManager {
 				masterPassword,
 				encryptionSalt
 			);
-			this.privateKeyDerivedAt = Date.now();
 
-			console.log('Privátní klíč byl úspěšně dešifrován a uložen do paměti');
+			this.privateKeyDerivedAt = Date.now();
 		} catch (error) {
 			console.error('Chyba při dešifrování privátního klíče:', error);
 			// Privátní klíč není kritický pro základní funkčnost, takže nekončíme celý proces
@@ -92,7 +89,6 @@ class EncryptionKeyManager {
 		// Kontrola platnosti klíče
 		const now = Date.now();
 		if (now - this.keyDerivedAt > this.KEY_LIFETIME_MS) {
-			console.log('Šifrovací klíč vypršel, vymazává se z paměti');
 			this.clearKey();
 			return null;
 		}
@@ -111,7 +107,6 @@ class EncryptionKeyManager {
 		// Kontrola platnosti klíče (stejná jako u encryption key)
 		const now = Date.now();
 		if (now - this.privateKeyDerivedAt > this.KEY_LIFETIME_MS) {
-			console.log('Privátní klíč vypršel, vymazává se z paměti');
 			this.clearPrivateKey();
 			return null;
 		}
@@ -140,7 +135,6 @@ class EncryptionKeyManager {
 		this.encryptionKey = null;
 		this.keyDerivedAt = null;
 		this.clearPrivateKey();
-		console.log('Šifrovací klíč byl vymazán z paměti');
 	}
 
 	/**
@@ -149,7 +143,6 @@ class EncryptionKeyManager {
 	private clearPrivateKey(): void {
 		this.privateKey = null;
 		this.privateKeyDerivedAt = null;
-		console.log('Privátní klíč byl vymazán z paměti');
 	}
 
 	/**

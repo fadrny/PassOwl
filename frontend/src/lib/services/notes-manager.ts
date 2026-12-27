@@ -2,7 +2,7 @@ import { api } from './api-client';
 import { encryptData, decryptData } from './crypto';
 import { encryptionKeyManager } from './encryption-key-manager';
 import type { SecureNote, SecureNoteCreate, SecureNoteUpdate } from './api';
-import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '$lib/types/api';
+import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '#lib/types/api.ts';
 
 /**
  * Struktura dešifrované poznámky (pro frontend zobrazení)

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { CategoryManager } from '$lib/services/category-manager';
-	import { getSafeColor } from '$lib/config/category-colors';
-	import type { PasswordCategory } from '$lib/services/api';
+	import { CategoryManager } from '#lib/services/category-manager.ts';
+	import { getSafeColor } from '#lib/config/category-colors.ts';
+	import type { PasswordCategory } from '#lib/services/api.ts';
 
 	interface Props {
 		selectedIds?: number[];

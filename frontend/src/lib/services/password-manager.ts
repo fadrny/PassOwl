@@ -2,7 +2,8 @@ import { api } from './api-client';
 import { encryptData, decryptData } from './crypto';
 import { encryptionKeyManager } from './encryption-key-manager';
 import type { Credential, CredentialCreate, CredentialUpdate } from './api';
-import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '$lib/types/api';
+import { normalizeUrl } from '#lib/utils/safe-url.ts';
+import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '#lib/types/api.ts';
 
 /**
  * Struktura dešifrovaného hesla (pro frontend zobrazení)
@@ -165,7 +166,7 @@ export class PasswordManager {
 			const credentialCreate: CredentialCreate = {
 				title: passwordData.title, // plaintext
 				username: passwordData.username, // plaintext
-				url: passwordData.url || null, // plaintext
+				url: normalizeUrl(passwordData.url), // plaintext
 				encrypted_data: encryptedData, // šifrované heslo
 				encryption_iv: iv, // IV pro dešifrování
 				category_ids: passwordData.categoryIds || []
@@ -197,7 +198,7 @@ export class PasswordManager {
 			const credentialUpdate: CredentialUpdate = {
 				title: passwordData.title || null,
 				username: passwordData.username || null,
-				url: passwordData.url || null,
+				url: normalizeUrl(passwordData.url),
 				category_ids: passwordData.categoryIds || null
 			};
 
@@ -211,10 +212,6 @@ export class PasswordManager {
 			const response = await api.credentials.updateCredentialCredentialsCredentialIdPut(
 				id,
 				credentialUpdate
-			);
-
-			console.log(
-				`Heslo ${id} úspěšně aktualizováno${passwordData.password ? ' (včetně změny hesla)' : ''}`
 			);
 
 			return { data: response.data };

@@ -94,7 +94,7 @@ export async function encryptData(
 	const encoder = new TextEncoder();
 	const data = encoder.encode(plaintext);
 
-	let iv: Uint8Array;
+	let iv: Uint8Array<ArrayBuffer>;
 	let ivBase64: string;
 
 	if (customIv) {

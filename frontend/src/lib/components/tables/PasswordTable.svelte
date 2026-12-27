@@ -1,7 +1,8 @@
 <script lang="ts">
 	import Button from '../ui/Button.svelte';
-	import type { PasswordCategory } from '$lib/services/api';
+	import type { PasswordCategory } from '#lib/services/api.ts';
 	import MdLink from 'svelte-icons/md/MdLink.svelte';
+	import { openSafeUrl, toSafeUrl } from '#lib/utils/safe-url.ts';
 
 	export interface TransformedPassword {
 		id: string;
@@ -78,14 +79,9 @@
 	}
 
 	function copyToClipboard(text: string) {
-		navigator.clipboard
-			.writeText(text)
-			.then(() => {
-				console.log('Zkopírováno do schránky');
-			})
-			.catch((err) => {
-				console.error('Chyba při kopírování:', err);
-			});
+		navigator.clipboard.writeText(text).catch((err) => {
+			console.error('Chyba při kopírování:', err);
+		});
 	}
 
 	function formatDate(dateString?: string): string {
@@ -105,10 +101,6 @@
 		if (page >= 1 && page <= totalPages) {
 			onPageChange?.(page);
 		}
-	}
-
-	function openUrl(url: string) {
-		window.open(url, '_blank', 'noopener,noreferrer');
 	}
 </script>
 
@@ -236,10 +228,10 @@
 						<tr class="hover:bg-gray-50">
 							<td class="px-6 py-4 whitespace-nowrap">
 								<div class="flex items-center gap-1">
-									{#if password.url}
+									{#if toSafeUrl(password.url)}
 										<button
 											type="button"
-											onclick={() => openUrl(password.url!)}
+											onclick={() => openSafeUrl(password.url!)}
 											class="cursor-pointer text-sm font-medium text-blue-600 hover:text-blue-800"
 											title="Otevřít URL"
 										>
@@ -282,9 +274,9 @@
 							<td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
 								{#if decryptedPasswordIds.has(password.id)}
 									<div class="flex items-center gap-2">
-										<span class="rounded bg-gray-100 px-2 py-1 font-mono text-sm"
-											>{password.decryptedPassword}</span
-										>
+										<span class="rounded bg-gray-100 px-2 py-1 font-mono text-sm">
+											{password.decryptedPassword}
+										</span>
 										<button
 											type="button"
 											onclick={() => copyToClipboard(password.decryptedPassword!)}

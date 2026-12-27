@@ -2,8 +2,9 @@
 	import Modal from './Modal.svelte';
 	import Button from '../ui/Button.svelte';
 	import ErrorMessage from '../ui/ErrorMessage.svelte';
-	import { AuthStore } from '$lib/stores/auth';
-	import { api } from '$lib/services/api-client';
+	import { AuthStore } from '#lib/stores/auth.ts';
+	import { api } from '#lib/services/api-client.ts';
+	import { AVATAR_TYPES, MAX_AVATAR_BYTES } from '#lib/utils/image.ts';
 
 	interface Props {
 		open: boolean;
@@ -26,13 +27,13 @@
 		if (!file) return;
 
 		// Validace
-		if (!file.type.startsWith('image/')) {
-			errors = ['Povoleny jsou pouze obrázky'];
+		if (!AVATAR_TYPES.includes(file.type)) {
+			errors = ['Povoleny jsou pouze obrázky PNG, JPEG a WebP'];
 			return;
 		}
 
-		if (file.size > 5 * 1024 * 1024) {
-			errors = ['Obrázek je příliš velký (max 5MB)'];
+		if (file.size > MAX_AVATAR_BYTES) {
+			errors = ['Obrázek je příliš velký (max 4 MB)'];
 			return;
 		}
 
@@ -68,6 +69,7 @@
 
 			const uploadResponse = await fetch('/api/upload-avatar', {
 				method: 'POST',
+				headers: { Authorization: `Bearer ${AuthStore.getAccessToken()}` },
 				body: formData
 			});
 
@@ -87,16 +89,11 @@
 				// 3. Aktualizace avatar URL v local store
 				AuthStore.updateAvatarUrl(uploadResult.url);
 
-				console.log('Avatar byl úspěšně aktualizován:', uploadResult.url);
-
 				onAvatarUpdated?.();
 				handleClose();
 			} catch (apiError) {
 				console.error('Chyba při aktualizaci avatar URL v databázi:', apiError);
 				errors = ['Obrázek byl nahrán, ale nepodařilo se aktualizovat profil'];
-
-				// I přes chybu aktualizujeme local store, protože obrázek byl nahrán
-				AuthStore.updateAvatarUrl(uploadResult.url);
 			}
 		} catch (err) {
 			console.error('Upload error:', err);
@@ -117,13 +114,13 @@
 			<input
 				id="avatar-file-input"
 				type="file"
-				accept="image/*"
+				accept={AVATAR_TYPES.join(',')}
 				bind:this={fileInput}
 				onchange={handleFileSelect}
 				class="block w-full text-sm text-gray-500 file:mr-4 file:rounded-md file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
 			/>
 			<p class="mt-1 text-xs text-gray-500">
-				PNG, JPG, GIF až do 5MB. Doporučené rozlišení: 200x200px
+				PNG, JPEG nebo WebP do 4 MB. Doporučené rozlišení: 200x200px
 			</p>
 		</div>
 

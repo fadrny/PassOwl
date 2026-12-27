@@ -1,5 +1,5 @@
 <script>
-	import RegisterForm from '$lib/components/forms/RegisterForm.svelte';
+	import RegisterForm from '#lib/components/forms/RegisterForm.svelte';
 </script>
 
 <div class="flex-1 flex-col justify-center px-6 py-12 lg:px-8">

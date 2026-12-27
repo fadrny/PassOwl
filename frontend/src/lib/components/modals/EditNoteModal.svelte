@@ -1,13 +1,13 @@
 <script lang="ts">
 	import Modal from './Modal.svelte';
-	import Input from '$lib/components/ui/Input.svelte';
-	import Button from '$lib/components/ui/Button.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
+	import Input from '#lib/components/ui/Input.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
 	import {
 		NotesManager,
 		type NoteUpdateData,
 		type DecryptedNote
-	} from '$lib/services/notes-manager';
+	} from '#lib/services/notes-manager.ts';
 
 	interface Props {
 		open: boolean;

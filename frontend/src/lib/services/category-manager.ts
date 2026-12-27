@@ -1,6 +1,6 @@
 import { api } from './api-client';
 import type { PasswordCategory, PasswordCategoryCreate, PasswordCategoryUpdate } from './api';
-import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '$lib/types/api';
+import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '#lib/types/api.ts';
 
 /**
  * Struktura pro vytvoření nové kategorie (frontend input)

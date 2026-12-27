@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { PasswordManager } from '$lib/services/password-manager';
-	import { SharingManager } from '$lib/services/sharing-manager';
-	import { reauthManager } from '$lib/services/reauth-manager';
-	import type { PasswordUpdateData } from '$lib/services/password-manager';
-	import type { Credential, PasswordCategory, SharedUserResponse } from '$lib/services/api';
-	import Modal from '$lib/components/modals/Modal.svelte';
-	import Button from '$lib/components/ui/Button.svelte';
-	import Input from '$lib/components/ui/Input.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
-	import CategorySelect from '$lib/components/ui/CategorySelect.svelte';
+	import { PasswordManager } from '#lib/services/password-manager.ts';
+	import { SharingManager } from '#lib/services/sharing-manager.ts';
+	import { reauthManager } from '#lib/services/reauth-manager.ts';
+	import type { PasswordUpdateData } from '#lib/services/password-manager.ts';
+	import type { Credential, SharedUserResponse } from '#lib/services/api.ts';
+	import Modal from '#lib/components/modals/Modal.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Input from '#lib/components/ui/Input.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
+	import CategorySelect from '#lib/components/ui/CategorySelect.svelte';
 
 	export interface PasswordUpdatedPayload {
 		credential: Credential;
@@ -28,7 +28,6 @@
 		onClose: () => void;
 		passwordId?: number;
 		initialData?: PasswordUpdateData;
-		categories?: PasswordCategory[];
 		onPasswordUpdated?: (payload?: PasswordUpdatedPayload) => void;
 		onPasswordDeleted?: () => void;
 	}
@@ -128,8 +127,6 @@
 			}
 
 			if (passwordChanged && sharedUsers.length > 0) {
-				console.log(`Aktualizuji sdílení pro ${sharedUsers.length} uživatelů po změně hesla`);
-
 				for (const sharedUser of sharedUsers) {
 					try {
 						await SharingManager.updateSharedPassword(passwordId, sharedUser.id);
@@ -216,7 +213,8 @@
 		/>
 
 		<Input
-			type="url"
+			type="text"
+			inputmode="url"
 			name="credential-url"
 			id="credential-url"
 			label="URL"

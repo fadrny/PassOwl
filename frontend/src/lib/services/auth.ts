@@ -2,7 +2,7 @@ import { api } from './api-client';
 import { generateSalt, generateLoginHash, generateRSAKeyPair, encryptPrivateKey } from './crypto';
 import { encryptionKeyManager } from './encryption-key-manager';
 import type { UserCreate, UserLogin, UserSalts, Token } from './api';
-import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '$lib/types/api';
+import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '#lib/types/api.ts';
 
 export interface RegisterCredentials {
 	username: string;
@@ -58,7 +58,7 @@ export class AuthService {
 			let errorMessage = 'Chyba při registraci';
 			const status = getApiErrorStatus(error);
 
-			if (status === 400) {
+			if (status === 400 || status === 409) {
 				errorMessage = 'Uživatelské jméno již existuje';
 			} else if (status === 422) {
 				errorMessage = 'Nesprávný formát dat';
@@ -174,7 +174,6 @@ export class AuthService {
 				return false;
 			}
 
-			console.log('🔑 Klíč byl úspěšně znovu odvozen s novým JWT tokenem');
 			return true;
 		} catch (error) {
 			console.error('Error during reauth:', error);
@@ -192,7 +191,7 @@ export class AuthService {
 	}> {
 		try {
 			// Získáme aktuální username z localStorage
-			const { AuthStore } = await import('$lib/stores/auth');
+			const { AuthStore } = await import('#lib/stores/auth.ts');
 			const currentToken = AuthStore.getAccessToken();
 
 			if (!currentToken) {

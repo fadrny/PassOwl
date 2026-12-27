@@ -37,7 +37,7 @@
 		lg: 'px-3.5 py-2.5 text-base'
 	};
 
-	const classes = `${baseClasses} ${variantClasses[variant]} ${sizeClasses[size]}`;
+	const classes = $derived(`${baseClasses} ${variantClasses[variant]} ${sizeClasses[size]}`);
 </script>
 
 <button {type} class={classes} disabled={disabled || loading} {onclick}>

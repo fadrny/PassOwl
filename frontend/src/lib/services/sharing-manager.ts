@@ -14,7 +14,7 @@ import type {
 	SharedUserResponse,
 	SharedCredentialUpdate
 } from './api';
-import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '$lib/types/api';
+import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '#lib/types/api.ts';
 
 /**
  * Struktura pro sdílení hesla
@@ -201,19 +201,11 @@ export class SharingManager {
 
 			const privateKey = this.ensurePrivateKeyAvailable();
 
-			console.log('Attempting to decrypt shared password:', {
-				id: sharedCredential.id,
-				hasPrivateKey: !!privateKey,
-				encryptedKeyLength: sharedCredential.encrypted_sharing_key?.length || 0
-			});
-
 			// 1. Dešifrovat sharing_key pomocí privátního klíče
 			const sharingKey = await decryptWithPrivateKey(
 				sharedCredential.encrypted_sharing_key,
 				privateKey
 			);
-
-			console.log('Sharing key decrypted, length:', sharingKey?.length || 0);
 
 			// 2. Dešifrovat pouze heslo pomocí sharing_key
 			const decryptedPassword = await decryptData(
@@ -221,8 +213,6 @@ export class SharingManager {
 				sharedCredential.sharing_iv,
 				sharingKey
 			);
-
-			console.log('Password decrypted successfully');
 
 			// 3. Sestavit výsledek - použijeme nešifrované údaje z API
 			const result: DecryptedSharedPassword = {
@@ -291,8 +281,6 @@ export class SharingManager {
 		recipientUserId: number
 	): Promise<ApiResponse<SharedCredentialResponse>> {
 		try {
-			console.log(`Aktualizuji sdílení hesla ${credentialId} pro uživatele ${recipientUserId}`);
-
 			// 1. Dešifrovat aktuální heslo
 			const credentialResponse =
 				await api.credentials.getCredentialCredentialsCredentialIdGet(credentialId);
@@ -336,7 +324,6 @@ export class SharingManager {
 					updateRequest
 				);
 
-			console.log(`Sdílení pro uživatele ${recipientUserId} úspěšně aktualizováno`);
 			return { data: response.data };
 		} catch (error: unknown) {
 			console.error(`Chyba při aktualizaci sdílení pro uživatele ${recipientUserId}:`, error);

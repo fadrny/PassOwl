@@ -1,93 +1,85 @@
-import { json } from '@sveltejs/kit';
 import { v2 as cloudinary } from 'cloudinary';
+import { PUBLIC_API_URL } from '$app/env/public';
+import {
+	SECRET_CLOUDINARY_API_KEY,
+	SECRET_CLOUDINARY_API_SECRET,
+	SECRET_CLOUDINARY_CLOUD_NAME
+} from '$app/env/private';
+import { MAX_AVATAR_BYTES, isAllowedImage } from '#lib/utils/image.ts';
 import type { RequestHandler } from './$types';
-import { env } from '$env/dynamic/private';
 
-interface CloudinaryUploadResult {
-	secure_url: string;
-	public_id: string;
+const fail = (status: number, error: string) => Response.json({ error }, { status });
+
+/** Ověří token u backendu a vrátí ID uživatele. */
+async function getUserId(request: Request, fetch: typeof globalThis.fetch): Promise<number | null> {
+	const authorization = request.headers.get('authorization');
+	if (!authorization?.startsWith('Bearer ')) return null;
+
+	const response = await fetch(`${PUBLIC_API_URL}/users/me`, { headers: { authorization } });
+	if (!response.ok) return null;
+
+	const { id } = await response.json();
+	return Number.isSafeInteger(id) ? id : null;
 }
 
-export const POST: RequestHandler = async ({ request }) => {
+function upload(bytes: Uint8Array, userId: number): Promise<string> {
+	return new Promise((resolve, reject) => {
+		cloudinary.uploader
+			.upload_stream(
+				{
+					folder: 'passowl/avatars',
+					// Jeden soubor na uživatele, nové nahrání přepíše předchozí
+					public_id: `avatar_${userId}`,
+					overwrite: true,
+					invalidate: true,
+					resource_type: 'image',
+					format: 'webp',
+					transformation: [
+						{ width: 200, height: 200, crop: 'fill', gravity: 'face' },
+						{ quality: 'auto' }
+					]
+				},
+				(error, result) => {
+					if (error || !result) reject(error ?? new Error('Cloudinary returned no result'));
+					else resolve(result.secure_url);
+				}
+			)
+			.end(Buffer.from(bytes));
+	});
+}
+
+export const POST: RequestHandler = async ({ request, fetch }) => {
+	if (
+		!SECRET_CLOUDINARY_CLOUD_NAME ||
+		!SECRET_CLOUDINARY_API_KEY ||
+		!SECRET_CLOUDINARY_API_SECRET
+	) {
+		return fail(503, 'Nahrávání obrázků není nastaveno');
+	}
+
 	try {
-		// Kontrola environment variables
-		const cloudName = env.SECRET_CLOUDINARY_CLOUD_NAME;
-		const apiKey = env.SECRET_CLOUDINARY_API_KEY;
-		const apiSecret = env.SECRET_CLOUDINARY_API_SECRET;
+		const userId = await getUserId(request, fetch);
+		if (userId === null) return fail(401, 'Nejste přihlášeni');
 
-		if (!cloudName || !apiKey || !apiSecret) {
-			console.error('Missing Cloudinary credentials:', {
-				cloudName: !!cloudName,
-				apiKey: !!apiKey,
-				apiSecret: !!apiSecret
-			});
-			return json({ error: 'Chyba konfigurace serveru' }, { status: 500 });
+		if (Number(request.headers.get('content-length')) > MAX_AVATAR_BYTES + 10_000) {
+			return fail(413, 'Obrázek je příliš velký (max 4 MB)');
 		}
 
-		// Konfigurace Cloudinary
+		const file = (await request.formData()).get('avatar');
+		if (!(file instanceof File) || file.size === 0) return fail(400, 'Nebyl vybrán žádný soubor');
+		if (file.size > MAX_AVATAR_BYTES) return fail(413, 'Obrázek je příliš velký (max 4 MB)');
+
+		const bytes = new Uint8Array(await file.arrayBuffer());
+		if (!isAllowedImage(bytes)) return fail(400, 'Povoleny jsou pouze obrázky PNG, JPEG a WebP');
+
 		cloudinary.config({
-			cloud_name: cloudName,
-			api_key: apiKey,
-			api_secret: apiSecret
+			cloud_name: SECRET_CLOUDINARY_CLOUD_NAME,
+			api_key: SECRET_CLOUDINARY_API_KEY,
+			api_secret: SECRET_CLOUDINARY_API_SECRET
 		});
-
-		const formData = await request.formData();
-		const file = formData.get('avatar') as File;
-
-		if (!file || file.size === 0) {
-			return json({ error: 'Nebyl vybrán žádný soubor' }, { status: 400 });
-		}
-
-		// Kontrola typu souboru
-		if (!file.type.startsWith('image/')) {
-			return json({ error: 'Povoleny jsou pouze obrázky' }, { status: 400 });
-		}
-
-		// Kontrola velikosti (max 5MB)
-		if (file.size > 5 * 1024 * 1024) {
-			return json({ error: 'Obrázek je příliš velký (max 5MB)' }, { status: 400 });
-		}
-
-		// Převod File na buffer
-		const arrayBuffer = await file.arrayBuffer();
-		const buffer = Buffer.from(arrayBuffer);
-
-		console.log('Uploading to Cloudinary...');
-
-		// Nahrání do Cloudinary s transformacemi
-		const result = await new Promise<CloudinaryUploadResult>((resolve, reject) => {
-			cloudinary.uploader
-				.upload_stream(
-					{
-						folder: 'passowl/avatars',
-						transformation: [
-							{ width: 200, height: 200, crop: 'fill', gravity: 'face' },
-							{ quality: 'auto' },
-							{ format: 'webp' }
-						],
-						public_id: `avatar_${Date.now()}`
-					},
-					(error, result) => {
-						if (error) {
-							console.error('Cloudinary upload error:', error);
-							reject(error);
-						} else if (!result) {
-							reject(new Error('Cloudinary upload returned no result'));
-						} else {
-							console.log('Cloudinary upload success:', result.secure_url);
-							resolve(result);
-						}
-					}
-				)
-				.end(buffer);
-		});
-
-		return json({
-			url: result.secure_url,
-			public_id: result.public_id
-		});
+		return Response.json({ url: await upload(bytes, userId) });
 	} catch (error) {
-		console.error('Upload error:', error);
-		return json({ error: 'Chyba při nahrávání obrázku' }, { status: 500 });
+		console.error('Avatar upload failed:', error instanceof Error ? error.message : error);
+		return fail(500, 'Chyba při nahrávání obrázku');
 	}
 };

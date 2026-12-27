@@ -12,7 +12,7 @@
 		long: 4
 	};
 
-	const pulseClass = pulse ? 'animate-pulse' : '';
+	const pulseClass = $derived(pulse ? 'animate-pulse' : '');
 </script>
 
 <div

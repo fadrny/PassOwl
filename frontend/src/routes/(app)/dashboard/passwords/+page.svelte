@@ -1,17 +1,21 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { PasswordManager, type PasswordUpdateData } from '$lib/services/password-manager';
-	import { CategoryManager } from '$lib/services/category-manager';
-	import { SharingManager } from '$lib/services/sharing-manager';
-	import type { Credential, PasswordCategory, SharedCredentialResponse } from '$lib/services/api';
-	import type { DecryptedSharedPassword } from '$lib/services/sharing-manager';
-	import PasswordTable from '$lib/components/tables/PasswordTable.svelte';
-	import SharedPasswordTable from '$lib/components/tables/SharedPasswordTable.svelte';
-	import PageHeader from '$lib/components/layout/PageHeader.svelte';
-	import ErrorMessage from '$lib/components/ui/ErrorMessage.svelte';
-	import AddPasswordModal from '$lib/components/modals/AddPasswordModal.svelte';
-	import EditPasswordModal from '$lib/components/modals/EditPasswordModal.svelte';
-	import SharePasswordModal from '$lib/components/modals/SharePasswordModal.svelte';
+	import { PasswordManager, type PasswordUpdateData } from '#lib/services/password-manager.ts';
+	import { CategoryManager } from '#lib/services/category-manager.ts';
+	import { SharingManager } from '#lib/services/sharing-manager.ts';
+	import type {
+		Credential,
+		PasswordCategory,
+		SharedCredentialResponse
+	} from '#lib/services/api.ts';
+	import type { DecryptedSharedPassword } from '#lib/services/sharing-manager.ts';
+	import PasswordTable from '#lib/components/tables/PasswordTable.svelte';
+	import SharedPasswordTable from '#lib/components/tables/SharedPasswordTable.svelte';
+	import PageHeader from '#lib/components/layout/PageHeader.svelte';
+	import ErrorMessage from '#lib/components/ui/ErrorMessage.svelte';
+	import AddPasswordModal from '#lib/components/modals/AddPasswordModal.svelte';
+	import EditPasswordModal from '#lib/components/modals/EditPasswordModal.svelte';
+	import SharePasswordModal from '#lib/components/modals/SharePasswordModal.svelte';
 
 	interface VisiblePasswordState {
 		password: string;
@@ -384,7 +388,6 @@
 <AddPasswordModal
 	open={showAddModal}
 	onClose={() => (showAddModal = false)}
-	{categories}
 	onPasswordAdded={handlePasswordAdded}
 />
 
@@ -393,7 +396,6 @@
 	onClose={() => (showEditModal = false)}
 	passwordId={editingPasswordId}
 	initialData={editingPasswordData}
-	{categories}
 	onPasswordUpdated={handlePasswordUpdated}
 	onPasswordDeleted={handlePasswordDeleted}
 />

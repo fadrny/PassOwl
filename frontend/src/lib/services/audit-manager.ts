@@ -1,6 +1,6 @@
 import { api } from './api-client';
 import type { AuditLog } from './api';
-import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '$lib/types/api';
+import { getApiErrorDetail, getApiErrorStatus, type ApiResponse } from '#lib/types/api.ts';
 
 export class AuditManager {
 	/**

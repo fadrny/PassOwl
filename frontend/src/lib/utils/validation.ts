@@ -1,4 +1,4 @@
-import type { LoginCredentials, RegisterCredentials } from '$lib/types/auth';
+import type { LoginCredentials, RegisterCredentials } from '#lib/types/auth.ts';
 
 export interface ValidationResult {
 	isValid: boolean;
@@ -35,8 +35,10 @@ export function validateRegisterCredentials(credentials: RegisterCredentials): V
 		errors.push('Zadejte uživatelské jméno');
 	}
 
-	if (credentials.username.trim().length < 3) {
-		errors.push('Uživatelské jméno musí mít alespoň 3 znaky');
+	if (!/^[a-z0-9._-]{3,32}$/.test(credentials.username.trim())) {
+		errors.push(
+			'Uživatelské jméno musí mít 3 až 32 znaků: malá písmena bez diakritiky, číslice, tečka, pomlčka nebo podtržítko'
+		);
 	}
 
 	if (!credentials.password) {

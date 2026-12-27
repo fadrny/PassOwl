@@ -1,8 +1,9 @@
 <script lang="ts">
 	import Button from '../ui/Button.svelte';
-	import type { SharedCredentialResponse } from '$lib/services/api';
-	import type { DecryptedSharedPassword } from '$lib/services/sharing-manager';
+	import type { SharedCredentialResponse } from '#lib/services/api.ts';
+	import type { DecryptedSharedPassword } from '#lib/services/sharing-manager.ts';
 	import MdLink from 'svelte-icons/md/MdLink.svelte';
+	import { openSafeUrl, toSafeUrl } from '#lib/utils/safe-url.ts';
 
 	interface Props {
 		sharedPasswords: SharedCredentialResponse[];
@@ -27,22 +28,13 @@
 	}: Props = $props();
 
 	function copyToClipboard(text: string) {
-		navigator.clipboard
-			.writeText(text)
-			.then(() => {
-				console.log('Zkopírováno do schránky');
-			})
-			.catch((err) => {
-				console.error('Chyba při kopírování:', err);
-			});
+		navigator.clipboard.writeText(text).catch((err) => {
+			console.error('Chyba při kopírování:', err);
+		});
 	}
 
 	function formatDate(dateString: string): string {
 		return new Date(dateString).toLocaleDateString('cs-CZ');
-	}
-
-	function openUrl(url: string) {
-		window.open(url, '_blank', 'noopener,noreferrer');
 	}
 
 	// Stav pro sledování, které heslo je dešifrované
@@ -128,10 +120,10 @@
 						<tr class="hover:bg-gray-50">
 							<td class="px-6 py-4 whitespace-nowrap">
 								<div class="flex items-center gap-1">
-									{#if sharedPassword.credential_url}
+									{#if toSafeUrl(sharedPassword.credential_url)}
 										<button
 											type="button"
-											onclick={() => openUrl(sharedPassword.credential_url!)}
+											onclick={() => openSafeUrl(sharedPassword.credential_url!)}
 											class="cursor-pointer text-sm font-medium text-blue-600 hover:text-blue-800"
 											title="Otevřít URL"
 										>
@@ -174,9 +166,9 @@
 							<td class="px-6 py-4 text-sm whitespace-nowrap text-gray-900">
 								{#if isDecrypted && decrypted}
 									<div class="flex items-center gap-2">
-										<span class="rounded bg-gray-100 px-2 py-1 font-mono text-sm"
-											>{decrypted.password}</span
-										>
+										<span class="rounded bg-gray-100 px-2 py-1 font-mono text-sm">
+											{decrypted.password}
+										</span>
 										<button
 											type="button"
 											onclick={() => copyToClipboard(decrypted.password)}

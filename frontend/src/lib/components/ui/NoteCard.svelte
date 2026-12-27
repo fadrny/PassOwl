@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { DecryptedNote } from '$lib/services/notes-manager';
+	import type { DecryptedNote } from '#lib/services/notes-manager.ts';
 
 	interface Props {
 		note: DecryptedNote;

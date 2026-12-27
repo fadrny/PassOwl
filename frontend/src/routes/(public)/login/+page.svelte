@@ -1,12 +1,12 @@
 <script>
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import LoginForm from '$lib/components/forms/LoginForm.svelte';
+	import LoginForm from '#lib/components/forms/LoginForm.svelte';
 
 	let showSuccessMessage = $state(false);
 
 	onMount(() => {
-		showSuccessMessage = $page.url.searchParams.get('registered') === 'true';
+		showSuccessMessage = page.url.searchParams.get('registered') === 'true';
 	});
 </script>
 

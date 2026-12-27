@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Button from '$lib/components/ui/Button.svelte';
-	import NoteCard from '$lib/components/ui/NoteCard.svelte';
-	import NoteCardSkeleton from '$lib/components/ui/NoteCardSkeleton.svelte';
-	import AddNoteModal from '$lib/components/modals/AddNoteModal.svelte';
-	import EditNoteModal from '$lib/components/modals/EditNoteModal.svelte';
-	import { NotesManager, type DecryptedNote } from '$lib/services/notes-manager';
-	import type { SecureNote } from '$lib/services/api';
-	import PageHeader from '$lib/components/layout/PageHeader.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import NoteCard from '#lib/components/ui/NoteCard.svelte';
+	import NoteCardSkeleton from '#lib/components/ui/NoteCardSkeleton.svelte';
+	import AddNoteModal from '#lib/components/modals/AddNoteModal.svelte';
+	import EditNoteModal from '#lib/components/modals/EditNoteModal.svelte';
+	import { NotesManager, type DecryptedNote } from '#lib/services/notes-manager.ts';
+	import type { SecureNote } from '#lib/services/api.ts';
+	import PageHeader from '#lib/components/layout/PageHeader.svelte';
 
 	// Typ pro display item
 	type DisplayItem = {

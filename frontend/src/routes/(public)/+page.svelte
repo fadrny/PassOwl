@@ -18,9 +18,9 @@
 			Přihlásit se
 		</a>
 		<a href="/register" class="text-sm/6 font-semibold text-gray-900">
-			Registrovat se<span aria-hidden="true"
-				><div class="icon-sm-black"><MdArrowForward /></div></span
-			>
+			Registrovat se<span aria-hidden="true">
+				<div class="icon-sm-black"><MdArrowForward /></div>
+			</span>
 		</a>
 	</div>
 </div>
