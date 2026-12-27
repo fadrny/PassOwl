@@ -134,6 +134,28 @@
 	}
 }
 
+/* Záchranný kód: na papír jde jen samotný list, vždy černě na bílém */
+.print-sheet {
+	display: none;
+}
+
+@media print {
+	body:has(.print-sheet) {
+		visibility: hidden;
+		background: white;
+	}
+
+	body .print-sheet {
+		display: block;
+		visibility: visible;
+		position: fixed;
+		inset: 0;
+		padding: 1cm;
+		color: black;
+		--muted: #444;
+	}
+}
+
 @layer components {
 	.card {
 		border-radius: 0.75rem;

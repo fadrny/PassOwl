@@ -36,14 +36,18 @@ def hash_auth_key(auth_key: str) -> str:
 _UNKNOWN_USER_HASH = hash_auth_key("no such user")
 
 
-def verify_auth_key(user: database.User | None, auth_key: str) -> bool:
-    # Unknown users cost the same time as known ones
+def verify_hash(stored: str | None, key: str) -> bool:
+    # A missing hash costs the same time as a wrong key
     with _hash_slots:
         try:
-            _hasher.verify(user.auth_hash if user else _UNKNOWN_USER_HASH, auth_key)
+            _hasher.verify(stored or _UNKNOWN_USER_HASH, key)
         except (Argon2Error, InvalidHashError):
             return False
-    return user is not None
+    return stored is not None
+
+
+def verify_auth_key(user: database.User | None, auth_key: str) -> bool:
+    return verify_hash(user.auth_hash if user else None, auth_key)
 
 
 def fake_salt(username: str) -> str:

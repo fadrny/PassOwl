@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { type Snippet, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { session } from '#lib/session.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 
 	onMount(() => {
-		if (session.status !== 'anonymous') goto('/dashboard', { replace: true });
+		// Kdo zapomněl heslo, má trezor zamčený a musí se dostat k obnově
+		const recovering = session.status === 'locked' && page.url.pathname === '/recovery';
+		if (session.status !== 'anonymous' && !recovering) goto('/dashboard', { replace: true });
 	});
 </script>
 

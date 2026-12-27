@@ -92,10 +92,21 @@ class User(Base):
     # Raising it invalidates every token issued before
     token_version: Mapped[int] = mapped_column(server_default="0")
     avatar_url: Mapped[str | None]
+    # Argon2id of a key derived from the recovery code, and the vault key wrapped by another one
+    recovery_hash: Mapped[str | None]
+    recovery_wrapped_vault_key: Mapped[str | None]
+    recovery_created_at: Mapped[datetime | None]
+    # Encrypted, see two_factor.py. The last used time step stops a code from working twice.
+    totp_secret: Mapped[str | None]
+    totp_last_step: Mapped[int | None]
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _created()
 
     roles: Mapped[list[Role]] = relationship(secondary=user_roles, order_by=Role.id)
+
+    @property
+    def two_factor(self) -> bool:
+        return self.totp_secret is not None
 
 
 class Credential(Base):
@@ -160,6 +171,30 @@ class SharedCredential(Base):
     credential: Mapped[Credential] = relationship(back_populates="shares")
     owner: Mapped[User] = relationship(foreign_keys=[owner_user_id])
     recipient: Mapped[User] = relationship(foreign_keys=[recipient_user_id])
+
+
+class AuthTicket(Base):
+    """An unfinished login or recovery, see two_factor.py."""
+    __tablename__ = "auth_tickets"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(20))
+    data: Mapped[str | None]
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class TrustedDevice(Base):
+    """A browser that skips the second login step."""
+    __tablename__ = "trusted_devices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = _user_id()
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = _created()
+    last_used_at: Mapped[datetime] = _created()
+    expires_at: Mapped[datetime]
 
 
 class AuditLog(Base):

@@ -7,7 +7,11 @@
 	import DevicePreferences from '#lib/components/settings/DevicePreferences.svelte';
 	import ExportVault from '#lib/components/settings/ExportVault.svelte';
 	import ImportVault from '#lib/components/settings/ImportVault.svelte';
+	import RecentActivity from '#lib/components/settings/RecentActivity.svelte';
+	import RecoveryCode from '#lib/components/settings/RecoveryCode.svelte';
 	import SettingsForm from '#lib/components/settings/SettingsForm.svelte';
+	import TrustedDevices from '#lib/components/settings/TrustedDevices.svelte';
+	import TwoFactor from '#lib/components/settings/TwoFactor.svelte';
 	import Icon from '#lib/components/ui/Icon.svelte';
 	import type { IconName } from '#lib/components/ui/icons.ts';
 	import { session } from '#lib/session.svelte.ts';
@@ -53,8 +57,14 @@
 
 	<div class="space-y-5">
 		{#if section === 'security'}
+			<RecoveryCode />
+			<TwoFactor />
 			<ChangePassword />
 		{:else if section === 'devices'}
+			{#if session.user?.two_factor}
+				<TrustedDevices />
+			{/if}
+			<RecentActivity />
 			<SettingsForm
 				title="Odhlásit všechna zařízení"
 				description="Použijte, když jste se zapomněli odhlásit jinde. Odhlásí i toto zařízení."

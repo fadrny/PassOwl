@@ -1,6 +1,6 @@
 import { api, setUnauthorizedHandler } from '#lib/services/api-client.ts';
-import type { Token, User } from '#lib/services/api.ts';
-import { randomBytes } from '#lib/crypto/encoding.ts';
+import type { Account, Session as ApiSession, Token } from '#lib/services/api.ts';
+import { type Bytes, randomBytes } from '#lib/crypto/encoding.ts';
 import { importKey, open, openJson, seal, sealJson } from '#lib/crypto/envelope.ts';
 import {
 	type Identity,
@@ -9,19 +9,62 @@ import {
 	importIdentity
 } from '#lib/crypto/identity.ts';
 import { type KdfParams, derivePasswordKeys, newKdfParams } from '#lib/crypto/kdf.ts';
+import { deriveRecoveryKeys, newRecoveryCode } from '#lib/crypto/recovery.ts';
 import { preferences } from '#lib/preferences.svelte.ts';
+import { deviceName } from '#lib/utils/device-name.ts';
 import { AppError, hasStatus } from '#lib/utils/errors.ts';
 
 export const WARNING_MS = 60_000;
 const RENEW_BEFORE_MS = 5 * 60_000;
 const USERNAME_KEY = 'passowl:username';
+const DEVICE_KEY = 'passowl:device:';
 const WRONG_PASSWORD = 'Nesprávné hlavní heslo';
+const WRONG_LOGIN = 'Nesprávné uživatelské jméno nebo heslo';
+const WRONG_RECOVERY_CODE =
+	'Kód není úplný nebo je v něm překlep. Zkontrolujte ho skupinu po skupině.';
+const LOGIN_EXPIRED = 'Přihlášení trvalo příliš dlouho, začněte znovu';
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
 
 export interface Keys {
 	vaultKey: CryptoKey;
 	identity: Identity & { username: string };
 }
+
+/** Heslo bylo správné, ale účet chrání ještě druhý krok. */
+export interface PendingLogin {
+	username: string;
+	ticket: string;
+	wrapKey: CryptoKey;
+}
+
+/** Nový záchranný kód. Začne platit až uložením, do té doby platí ten starý. */
+export interface RecoveryDraft {
+	code: string;
+	save: () => Promise<void>;
+}
+
+/** Trezor otevřený záchranným kódem, který čeká na nové hlavní heslo. */
+export interface OpenedRecovery {
+	username: string;
+	ticket: string;
+	rawVaultKey: Bytes;
+}
+
+/** Potvrzení, že toto zařízení už druhým krokem prošlo. Samo bez hesla nic neotevře. */
+const deviceToken = {
+	load: (username: string) =>
+		localStorage.getItem(DEVICE_KEY + username) ??
+		sessionStorage.getItem(DEVICE_KEY + username) ??
+		undefined,
+	save(username: string, token: string, remember: boolean) {
+		this.clear(username);
+		(remember ? localStorage : sessionStorage).setItem(DEVICE_KEY + username, token);
+	},
+	clear(username: string) {
+		localStorage.removeItem(DEVICE_KEY + username);
+		sessionStorage.removeItem(DEVICE_KEY + username);
+	}
+};
 
 /**
  * Jediné místo, které drží přihlášení a klíče. Vše je jen v paměti: obnovení stránky, nová karta
@@ -30,7 +73,9 @@ export interface Keys {
 class Session {
 	status = $state<'anonymous' | 'locked' | 'unlocked'>('anonymous');
 	username = $state('');
-	user = $state.raw<User | null>(null);
+	user = $state.raw<Account | null>(null);
+	/** Záchranný kód připravený hned po registraci, aby se heslo nemuselo zadávat znovu. */
+	recoveryDraft = $state.raw<RecoveryDraft | null>(null);
 	/** Sekundy do zamčení kvůli nečinnosti, 0 mimo poslední minutu. */
 	secondsToLock = $state(0);
 
@@ -95,15 +140,102 @@ class Session {
 		});
 	}
 
-	/** Přihlášení i odemčení, obojí ověřuje hlavní heslo na serveru. */
-	async login(username: string, password: string) {
+	/**
+	 * Přihlášení i odemčení, obojí ověřuje hlavní heslo na serveru. Když účet chrání druhý krok,
+	 * vrátí rozpracované přihlášení a pokračuje se kódem.
+	 */
+	async login(username: string, password: string): Promise<PendingLogin | null> {
 		username = username.trim().toLowerCase();
-		const { response, rawVaultKey } = await this.#authenticate(
-			username,
-			password,
-			'Nesprávné uživatelské jméno nebo heslo'
+		const { authKey, wrapKey } = await this.#passwordKeys(username, password);
+		const { data } = await explain(
+			api.auth.login({
+				username,
+				auth_key: authKey,
+				device_token: deviceToken.load(username)
+			}),
+			{ 401: WRONG_LOGIN }
 		);
+		if ('ticket' in data) {
+			deviceToken.clear(username);
+			return { username, ticket: data.ticket, wrapKey };
+		}
+		await this.#open(username, data, wrapKey);
+		return null;
+	}
+
+	async loginWithCode(
+		{ username, ticket, wrapKey }: PendingLogin,
+		code: string,
+		remember: boolean
+	) {
+		const { data } = await explain(
+			api.auth.loginWithCode({
+				ticket,
+				code: code.replace(/\s/g, ''),
+				remember,
+				device_name: deviceName(navigator.userAgent)
+			}),
+			{
+				401: LOGIN_EXPIRED,
+				403: 'Kód nesouhlasí. Každý platí jen jednou, zkuste ten další.',
+				422: 'Kód má 6 číslic'
+			}
+		);
+		if (data.device_token) deviceToken.save(username, data.device_token, remember);
+		await this.#open(username, data, wrapKey);
+	}
+
+	/** Ztracený telefon: druhý krok se vypne a záchranný kód přestane platit. */
+	async loginWithRecoveryCode({ username, ticket, wrapKey }: PendingLogin, code: string) {
+		const keys = await deriveRecoveryKeys(code);
+		if (!keys) throw new AppError(WRONG_RECOVERY_CODE);
+		const { data } = await explain(
+			api.auth.loginWithRecoveryCode({ ticket, recovery_key: keys.authKey }),
+			{ 401: LOGIN_EXPIRED, 403: 'Záchranný kód nesouhlasí' }
+		);
+		await this.#open(username, data, wrapKey);
+	}
+
+	/** Zapomenuté heslo, první krok: kód otevře klíč trezoru. Na serveru se nic nezmění. */
+	async startRecovery(username: string, code: string): Promise<OpenedRecovery> {
+		username = username.trim().toLowerCase();
+		const keys = await deriveRecoveryKeys(code);
+		if (!keys) throw new AppError(WRONG_RECOVERY_CODE);
+		const { data } = await explain(
+			api.auth.startRecovery({ username, recovery_key: keys.authKey }),
+			{ 401: 'Uživatelské jméno nebo záchranný kód nesouhlasí' }
+		);
+		const rawVaultKey = await open(
+			keys.wrapKey,
+			data.recovery_wrapped_vault_key,
+			recoveryContext(username)
+		);
+		return { username, ticket: data.ticket, rawVaultKey };
+	}
+
+	/** Druhý krok nastaví nové heslo a nový kód najednou a rovnou přihlásí. */
+	async finishRecovery(
+		{ username, ticket, rawVaultKey }: OpenedRecovery,
+		password: string,
+		code: string
+	) {
+		const wrapped = await wrapWithPassword(username, password, rawVaultKey);
+		const { data } = await explain(
+			api.auth.finishRecovery({
+				ticket,
+				...wrapped.request,
+				...(await wrapWithCode(username, code, rawVaultKey))
+			}),
+			{ 401: 'Obnova trvala příliš dlouho, začněte znovu' }
+		);
+		deviceToken.clear(username);
+		await this.#open(username, data, wrapped.wrapKey);
+	}
+
+	/** Společný konec každého přihlášení. */
+	async #open(username: string, response: ApiSession, wrapKey: CryptoKey) {
 		const { keys, user } = response;
+		const rawVaultKey = await open(wrapKey, keys.wrapped_vault_key, ['vault-key', username]);
 		const vaultKey = await importKey(rawVaultKey);
 		const stored = await openJson<StoredIdentity>(vaultKey, keys.encrypted_private_keys, [
 			'identity',
@@ -125,25 +257,69 @@ class Session {
 		this.#startWatching();
 	}
 
+	async #passwordKeys(username: string, password: string) {
+		const params = (await api.auth.getKdfParams({ username })).data as KdfParams;
+		return derivePasswordKeys(password, params);
+	}
+
+	/** Před citlivou změnou: ověří heslo znovu a vrátí klíč trezoru, aby šel přebalit. */
+	async #confirm(password: string) {
+		const { username } = this;
+		const { authKey, wrapKey } = await this.#passwordKeys(username, password);
+		const { data } = await explain(api.users.confirm({ auth_key: authKey }), {
+			403: WRONG_PASSWORD
+		});
+		const rawVaultKey = await open(wrapKey, data.wrapped_vault_key, ['vault-key', username]);
+		return { username, authKey, rawVaultKey };
+	}
+
+	async prepareRecovery(password: string): Promise<RecoveryDraft> {
+		const { username, authKey, rawVaultKey } = await this.#confirm(password);
+		const code = await newRecoveryCode();
+		return {
+			code,
+			save: async () => {
+				const { data } = await api.users.setRecoveryCode({
+					auth_key: authKey,
+					...(await wrapWithCode(username, code, rawVaultKey))
+				});
+				if (this.status === 'unlocked') this.user = data;
+				this.recoveryDraft = null;
+			}
+		};
+	}
+
+	async enableTwoFactor(password: string, secret: string, code: string) {
+		const { authKey } = await this.#confirm(password);
+		const { data } = await explain(
+			api.users.enableTwoFactor({ auth_key: authKey, secret, code: code.replace(/\s/g, '') }),
+			{
+				400: 'Kód nesouhlasí. Zkuste další a zkontrolujte, že má telefon správný čas.',
+				422: 'Kód má 6 číslic'
+			}
+		);
+		if (this.status === 'unlocked') this.user = data;
+	}
+
+	async disableTwoFactor(password: string) {
+		const { username, authKey } = await this.#confirm(password);
+		const { data } = await api.users.disableTwoFactor({ auth_key: authKey });
+		deviceToken.clear(username);
+		if (this.status === 'unlocked') this.user = data;
+	}
+
 	/** Přebalí klíč trezoru novým heslem. Data se nemění a ostatní přihlášení skončí. */
 	async changePassword(current: string, next: string) {
 		const keys = this.keys;
-		const { username } = this;
-		const { authKey, rawVaultKey } = await this.#authenticate(username, current, WRONG_PASSWORD);
-		const params = newKdfParams();
-		const derived = await derivePasswordKeys(next, params);
-		const { data } = await api.users.changePassword({
-			current_auth_key: authKey,
-			auth_key: derived.authKey,
-			...params,
-			wrapped_vault_key: await seal(derived.wrapKey, rawVaultKey, ['vault-key', username])
-		});
+		const { username, authKey, rawVaultKey } = await this.#confirm(current);
+		const { request } = await wrapWithPassword(username, next, rawVaultKey);
+		const { data } = await api.users.changePassword({ current_auth_key: authKey, ...request });
 		if (this.isCurrent(keys)) this.#setToken(data);
 	}
 
 	async deleteAccount(password: string) {
 		// Heslo se ověří dřív, než se cokoli smaže
-		const { authKey } = await this.#authenticate(this.username, password, WRONG_PASSWORD);
+		const { username, authKey } = await this.#confirm(password);
 		if (this.user?.avatar_url) {
 			const response = await fetch('/api/upload-avatar', {
 				method: 'DELETE',
@@ -152,6 +328,7 @@ class Session {
 			if (!response.ok) throw new AppError('Nepodařilo se smazat obrázek, účet zůstal zachován');
 		}
 		await api.users.deleteAccount({ auth_key: authKey });
+		deviceToken.clear(username);
 		this.logout();
 	}
 
@@ -159,22 +336,6 @@ class Session {
 	async logoutEverywhere() {
 		await api.auth.logoutEverywhere();
 		this.logout();
-	}
-
-	async #authenticate(username: string, password: string, wrongPassword: string) {
-		const params = (await api.auth.getKdfParams({ username })).data as KdfParams;
-		const { authKey, wrapKey } = await derivePasswordKeys(password, params);
-		try {
-			const response = (await api.auth.login({ username, auth_key: authKey })).data;
-			const rawVaultKey = await open(wrapKey, response.keys.wrapped_vault_key, [
-				'vault-key',
-				username
-			]);
-			return { response, authKey, rawVaultKey };
-		} catch (error) {
-			if (hasStatus(error, 401)) throw new AppError(wrongPassword);
-			throw error;
-		}
 	}
 
 	/** Zahodí klíče a data. Jméno zůstává, takže stačí znovu zadat heslo. */
@@ -210,6 +371,7 @@ class Session {
 		this.#token = '';
 		api.setSecurityData(null);
 		this.user = null;
+		this.recoveryDraft = null;
 		this.secondsToLock = 0;
 		for (const listener of this.#lockListeners) listener();
 	}
@@ -260,6 +422,35 @@ class Session {
 			setTimeout(() => (this.#renewing = false), 10_000);
 		}
 	}
+}
+
+/** Doplní chybě serveru srozumitelný text podle toho, co uživatel právě dělal. */
+async function explain<T>(request: Promise<T>, messages: Record<number, string>): Promise<T> {
+	try {
+		return await request;
+	} catch (error) {
+		for (const [status, message] of Object.entries(messages)) {
+			if (hasStatus(error, Number(status))) throw new AppError(message);
+		}
+		throw error;
+	}
+}
+
+const recoveryContext = (username: string) => ['vault-key', 'recovery', username] as const;
+
+async function wrapWithPassword(username: string, password: string, rawVaultKey: Bytes) {
+	const params = newKdfParams();
+	const { authKey, wrapKey } = await derivePasswordKeys(password, params);
+	const wrapped_vault_key = await seal(wrapKey, rawVaultKey, ['vault-key', username]);
+	return { wrapKey, request: { auth_key: authKey, ...params, wrapped_vault_key } };
+}
+
+async function wrapWithCode(username: string, code: string, rawVaultKey: Bytes) {
+	const keys = (await deriveRecoveryKeys(code))!;
+	return {
+		recovery_key: keys.authKey,
+		recovery_wrapped_vault_key: await seal(keys.wrapKey, rawVaultKey, recoveryContext(username))
+	};
 }
 
 export const session = new Session();

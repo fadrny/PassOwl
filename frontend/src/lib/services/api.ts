@@ -10,13 +10,44 @@
  * ---------------------------------------------------------------
  */
 
-/** AccountDelete */
-export interface AccountDelete {
+/**
+ * Account
+ * A user's own account, with details others do not see.
+ */
+export interface Account {
+	/** Id */
+	id: number;
+	/** Username */
+	username: string;
+	/** Avatar Url */
+	avatar_url?: string | null;
 	/**
-	 * Auth Key
-	 * @maxLength 46
+	 * Created At
+	 * @format date-time
 	 */
-	auth_key: string;
+	created_at: string;
+	/**
+	 * Roles
+	 * @default []
+	 */
+	roles?: Role[];
+	/** Two Factor */
+	two_factor: boolean;
+	/** Recovery Created At */
+	recovery_created_at: string | null;
+}
+
+/** Activity */
+export interface Activity {
+	/** Id */
+	id: number;
+	/** Action */
+	action: string;
+	/**
+	 * Created At
+	 * @format date-time
+	 */
+	created_at: string;
 }
 
 /** AuditLog */
@@ -77,6 +108,32 @@ export interface CategoryUpdate {
 	 * @min 1
 	 */
 	version: number;
+}
+
+/** CodeLogin */
+export interface CodeLogin {
+	/**
+	 * Ticket
+	 * @minLength 20
+	 * @maxLength 100
+	 */
+	ticket: string;
+	/**
+	 * Code
+	 * @pattern ^\d{6}$
+	 */
+	code: string;
+	/**
+	 * Device Name
+	 * @minLength 1
+	 * @maxLength 100
+	 */
+	device_name: string;
+	/**
+	 * Remember
+	 * @default false
+	 */
+	remember?: boolean;
 }
 
 /** Contacts */
@@ -297,16 +354,8 @@ export interface NoteUpdate {
 	version: number;
 }
 
-/**
- * PasswordChange
- * New login key and the same vault key, wrapped by the new master password.
- */
+/** PasswordChange */
 export interface PasswordChange {
-	/**
-	 * Current Auth Key
-	 * @maxLength 46
-	 */
-	current_auth_key: string;
 	/**
 	 * Auth Key
 	 * @maxLength 46
@@ -329,6 +378,20 @@ export interface PasswordChange {
 	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
 	 */
 	wrapped_vault_key: string;
+	/**
+	 * Current Auth Key
+	 * @maxLength 46
+	 */
+	current_auth_key: string;
+}
+
+/** PasswordConfirmation */
+export interface PasswordConfirmation {
+	/**
+	 * Auth Key
+	 * @maxLength 46
+	 */
+	auth_key: string;
 }
 
 /** PublicKeys */
@@ -371,12 +434,124 @@ export interface ReceivedShare {
 	updated_at: string;
 }
 
+/** RecoveryCode */
+export interface RecoveryCode {
+	/**
+	 * Recovery Key
+	 * @maxLength 46
+	 */
+	recovery_key: string;
+	/**
+	 * Recovery Wrapped Vault Key
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	recovery_wrapped_vault_key: string;
+	/**
+	 * Auth Key
+	 * @maxLength 46
+	 */
+	auth_key: string;
+}
+
+/** RecoveryFinish */
+export interface RecoveryFinish {
+	/**
+	 * Recovery Key
+	 * @maxLength 46
+	 */
+	recovery_key: string;
+	/**
+	 * Recovery Wrapped Vault Key
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	recovery_wrapped_vault_key: string;
+	/**
+	 * Auth Key
+	 * @maxLength 46
+	 */
+	auth_key: string;
+	/**
+	 * Kdf Salt
+	 * @maxLength 25
+	 */
+	kdf_salt: string;
+	/**
+	 * Kdf Iterations
+	 * @min 600000
+	 * @max 10000000
+	 */
+	kdf_iterations: number;
+	/**
+	 * Wrapped Vault Key
+	 * @maxLength 16000
+	 * @pattern ^v2\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]{22,}={0,2}$
+	 */
+	wrapped_vault_key: string;
+	/**
+	 * Ticket
+	 * @minLength 20
+	 * @maxLength 100
+	 */
+	ticket: string;
+}
+
+/**
+ * RecoveryLogin
+ * The recovery code instead of the second step.
+ */
+export interface RecoveryLogin {
+	/**
+	 * Ticket
+	 * @minLength 20
+	 * @maxLength 100
+	 */
+	ticket: string;
+	/**
+	 * Recovery Key
+	 * @maxLength 46
+	 */
+	recovery_key: string;
+}
+
+/** RecoveryStart */
+export interface RecoveryStart {
+	/**
+	 * Username
+	 * @maxLength 64
+	 */
+	username: string;
+	/**
+	 * Recovery Key
+	 * @maxLength 46
+	 */
+	recovery_key: string;
+}
+
+/** RecoveryStarted */
+export interface RecoveryStarted {
+	/** Ticket */
+	ticket: string;
+	/** Recovery Wrapped Vault Key */
+	recovery_wrapped_vault_key: string;
+}
+
 /** Role */
 export interface Role {
 	/** Id */
 	id: number;
 	/** Name */
 	name: string;
+}
+
+/**
+ * SecondStep
+ * The password was right, the login continues with a code.
+ */
+export interface SecondStep {
+	/** Ticket */
+	ticket: string;
 }
 
 /** SentShare */
@@ -407,9 +582,12 @@ export interface Session {
 	token_type?: string;
 	/** Expires In */
 	expires_in: number;
-	user: User;
+	/** A user's own account, with details others do not see. */
+	user: Account;
 	/** Only ever returned to the account's owner. */
 	keys: UserKeys;
+	/** Device Token */
+	device_token?: string | null;
 }
 
 /** ShareCreate */
@@ -485,6 +663,48 @@ export interface Token {
 	token_type?: string;
 	/** Expires In */
 	expires_in: number;
+}
+
+/** TrustedDevice */
+export interface TrustedDevice {
+	/** Id */
+	id: number;
+	/** Name */
+	name: string;
+	/**
+	 * Created At
+	 * @format date-time
+	 */
+	created_at: string;
+	/**
+	 * Last Used At
+	 * @format date-time
+	 */
+	last_used_at: string;
+	/**
+	 * Expires At
+	 * @format date-time
+	 */
+	expires_at: string;
+}
+
+/** TwoFactorSetup */
+export interface TwoFactorSetup {
+	/**
+	 * Auth Key
+	 * @maxLength 46
+	 */
+	auth_key: string;
+	/**
+	 * Secret
+	 * @pattern ^(?:[A-Z2-7]{8}){4,8}$
+	 */
+	secret: string;
+	/**
+	 * Code
+	 * @pattern ^\d{6}$
+	 */
+	code: string;
 }
 
 /** User */
@@ -584,6 +804,8 @@ export interface UserLogin {
 	 * @maxLength 46
 	 */
 	auth_key: string;
+	/** Device Token */
+	device_token?: string | null;
 }
 
 /** ValidationError */
@@ -598,6 +820,12 @@ export interface ValidationError {
 	input?: any;
 	/** Context */
 	ctx?: object;
+}
+
+/** WrappedVaultKey */
+export interface WrappedVaultKey {
+	/** Wrapped Vault Key */
+	wrapped_vault_key: string;
 }
 
 export type QueryParamsType = Record<string | number, any>;
@@ -901,7 +1129,7 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 			}),
 
 		/**
-		 * No description
+		 * @description With two-factor login on, a new device gets only a ticket for the second step.
 		 *
 		 * @tags auth
 		 * @name Login
@@ -909,8 +1137,80 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * @request POST:/auth/login
 		 */
 		login: (data: UserLogin, params: RequestParams = {}) =>
-			this.request<Session, HTTPValidationError>({
+			this.request<Session | SecondStep, HTTPValidationError>({
 				path: `/auth/login`,
+				method: 'POST',
+				body: data,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description Second step with a code from an authenticator app.
+		 *
+		 * @tags auth
+		 * @name LoginWithCode
+		 * @summary Login With Code
+		 * @request POST:/auth/login/code
+		 */
+		loginWithCode: (data: CodeLogin, params: RequestParams = {}) =>
+			this.request<Session, HTTPValidationError>({
+				path: `/auth/login/code`,
+				method: 'POST',
+				body: data,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description Lost phone: turns two-factor login off. The recovery code stops working and needs replacing.
+		 *
+		 * @tags auth
+		 * @name LoginWithRecoveryCode
+		 * @summary Login With Recovery Code
+		 * @request POST:/auth/login/recovery
+		 */
+		loginWithRecoveryCode: (data: RecoveryLogin, params: RequestParams = {}) =>
+			this.request<Session, HTTPValidationError>({
+				path: `/auth/login/recovery`,
+				method: 'POST',
+				body: data,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description Forgotten master password: the right code returns the vault key it opens.
+		 *
+		 * @tags auth
+		 * @name StartRecovery
+		 * @summary Start Recovery
+		 * @request POST:/auth/recovery
+		 */
+		startRecovery: (data: RecoveryStart, params: RequestParams = {}) =>
+			this.request<RecoveryStarted, HTTPValidationError>({
+				path: `/auth/recovery`,
+				method: 'POST',
+				body: data,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description New master password and new recovery code. Two-factor login turns off, all sessions end.
+		 *
+		 * @tags auth
+		 * @name FinishRecovery
+		 * @summary Finish Recovery
+		 * @request POST:/auth/recovery/finish
+		 */
+		finishRecovery: (data: RecoveryFinish, params: RequestParams = {}) =>
+			this.request<Session, HTTPValidationError>({
+				path: `/auth/recovery/finish`,
 				method: 'POST',
 				body: data,
 				type: ContentType.Json,
@@ -964,7 +1264,7 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * @secure
 		 */
 		getMe: (params: RequestParams = {}) =>
-			this.request<User, any>({
+			this.request<Account, any>({
 				path: `/users/me`,
 				method: 'GET',
 				secure: true,
@@ -1001,7 +1301,7 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * @request POST:/users/me/delete
 		 * @secure
 		 */
-		deleteAccount: (data: AccountDelete, params: RequestParams = {}) =>
+		deleteAccount: (data: PasswordConfirmation, params: RequestParams = {}) =>
 			this.request<void, HTTPValidationError>({
 				path: `/users/me/delete`,
 				method: 'POST',
@@ -1021,7 +1321,7 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 		 * @secure
 		 */
 		updateAvatar: (data: AvatarUpdate, params: RequestParams = {}) =>
-			this.request<User, HTTPValidationError>({
+			this.request<Account, HTTPValidationError>({
 				path: `/users/me/avatar`,
 				method: 'PUT',
 				body: data,
@@ -1092,6 +1392,139 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 				path: `/users/lookup`,
 				method: 'GET',
 				query: query,
+				secure: true,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description Check the master password again and return the vault key it opens.
+		 *
+		 * @tags security
+		 * @name Confirm
+		 * @summary Confirm
+		 * @request POST:/users/me/confirm
+		 * @secure
+		 */
+		confirm: (data: PasswordConfirmation, params: RequestParams = {}) =>
+			this.request<WrappedVaultKey, HTTPValidationError>({
+				path: `/users/me/confirm`,
+				method: 'POST',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description Replaces the previous code. The server learns neither the code nor the vault key.
+		 *
+		 * @tags security
+		 * @name SetRecoveryCode
+		 * @summary Set Recovery Code
+		 * @request PUT:/users/me/recovery
+		 * @secure
+		 */
+		setRecoveryCode: (data: RecoveryCode, params: RequestParams = {}) =>
+			this.request<Account, HTTPValidationError>({
+				path: `/users/me/recovery`,
+				method: 'PUT',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags security
+		 * @name EnableTwoFactor
+		 * @summary Enable Two Factor
+		 * @request PUT:/users/me/two-factor
+		 * @secure
+		 */
+		enableTwoFactor: (data: TwoFactorSetup, params: RequestParams = {}) =>
+			this.request<Account, HTTPValidationError>({
+				path: `/users/me/two-factor`,
+				method: 'PUT',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags security
+		 * @name DisableTwoFactor
+		 * @summary Disable Two Factor
+		 * @request POST:/users/me/two-factor/disable
+		 * @secure
+		 */
+		disableTwoFactor: (data: PasswordConfirmation, params: RequestParams = {}) =>
+			this.request<Account, HTTPValidationError>({
+				path: `/users/me/two-factor/disable`,
+				method: 'POST',
+				body: data,
+				secure: true,
+				type: ContentType.Json,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * @description Devices that skip the second login step.
+		 *
+		 * @tags security
+		 * @name ListDevices
+		 * @summary List Devices
+		 * @request GET:/users/me/devices
+		 * @secure
+		 */
+		listDevices: (params: RequestParams = {}) =>
+			this.request<TrustedDevice[], any>({
+				path: `/users/me/devices`,
+				method: 'GET',
+				secure: true,
+				format: 'json',
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags security
+		 * @name RemoveDevice
+		 * @summary Remove Device
+		 * @request DELETE:/users/me/devices/{device_id}
+		 * @secure
+		 */
+		removeDevice: (deviceId: number, params: RequestParams = {}) =>
+			this.request<void, HTTPValidationError>({
+				path: `/users/me/devices/${deviceId}`,
+				method: 'DELETE',
+				secure: true,
+				...params
+			}),
+
+		/**
+		 * No description
+		 *
+		 * @tags security
+		 * @name ListActivity
+		 * @summary List Activity
+		 * @request GET:/users/me/activity
+		 * @secure
+		 */
+		listActivity: (params: RequestParams = {}) =>
+			this.request<Activity[], any>({
+				path: `/users/me/activity`,
+				method: 'GET',
 				secure: true,
 				format: 'json',
 				...params

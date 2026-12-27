@@ -36,6 +36,10 @@ LookupUsername = Annotated[str, BeforeValidator(_normalize), Field(max_length=64
 NewUsername = Annotated[str, BeforeValidator(_normalize), Field(pattern=r"^[a-z0-9._-]{3,32}$")]
 AuthKey = _base64(32, 32)
 Salt = _base64(16, 16)
+Ticket = Annotated[str, Field(min_length=20, max_length=100)]
+Code = Annotated[str, Field(pattern=r"^\d{6}$")]
+DeviceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+KdfIterations = Annotated[int, Field(ge=MIN_KDF_ITERATIONS, le=10_000_000)]
 PublicKey = _base64(64, 1024)
 SmallEnvelope = _envelope(16_000)
 MetaEnvelope = _envelope(64_000)
@@ -59,7 +63,7 @@ class UserCreate(BaseModel):
     username: NewUsername
     auth_key: AuthKey
     kdf_salt: Salt
-    kdf_iterations: Annotated[int, Field(ge=MIN_KDF_ITERATIONS, le=10_000_000)]
+    kdf_iterations: KdfIterations
     wrapped_vault_key: SmallEnvelope
     encryption_public_key: PublicKey
     signing_public_key: PublicKey
@@ -70,19 +74,67 @@ class UserCreate(BaseModel):
 class UserLogin(BaseModel):
     username: LookupUsername
     auth_key: AuthKey
+    # From an earlier login, lets this device skip the second step
+    device_token: Ticket | None = None
 
 
-class PasswordChange(BaseModel):
+class CodeLogin(BaseModel):
+    ticket: Ticket
+    code: Code
+    device_name: DeviceName
+    remember: bool = False
+
+
+class NewPassword(BaseModel):
     """New login key and the same vault key, wrapped by the new master password."""
-    current_auth_key: AuthKey
     auth_key: AuthKey
     kdf_salt: Salt
-    kdf_iterations: Annotated[int, Field(ge=MIN_KDF_ITERATIONS, le=10_000_000)]
+    kdf_iterations: KdfIterations
     wrapped_vault_key: SmallEnvelope
 
 
-class AccountDelete(BaseModel):
+class PasswordChange(NewPassword):
+    current_auth_key: AuthKey
+
+
+class PasswordConfirmation(BaseModel):
     auth_key: AuthKey
+
+
+class NewRecovery(BaseModel):
+    recovery_key: AuthKey
+    recovery_wrapped_vault_key: SmallEnvelope
+
+
+class RecoveryCode(NewRecovery):
+    auth_key: AuthKey
+
+
+class RecoveryLogin(BaseModel):
+    """The recovery code instead of the second step."""
+    ticket: Ticket
+    recovery_key: AuthKey
+
+
+class RecoveryStart(BaseModel):
+    username: LookupUsername
+    recovery_key: AuthKey
+
+
+class RecoveryStarted(BaseModel):
+    ticket: str
+    recovery_wrapped_vault_key: str
+
+
+class RecoveryFinish(NewPassword, NewRecovery):
+    ticket: Ticket
+
+
+class TwoFactorSetup(BaseModel):
+    auth_key: AuthKey
+    # Generated in the browser, so there is no half-finished setup to remember
+    secret: Annotated[str, Field(pattern=r"^(?:[A-Z2-7]{8}){4,8}$")]
+    code: Code
 
 
 class Role(FromRow):
@@ -96,6 +148,16 @@ class User(FromRow):
     avatar_url: str | None = None
     created_at: datetime
     roles: list[Role] = []
+
+
+class Account(User):
+    """A user's own account, with details others do not see."""
+    two_factor: bool
+    recovery_created_at: datetime | None
+
+
+class WrappedVaultKey(FromRow):
+    wrapped_vault_key: str
 
 
 class UserKeys(FromRow):
@@ -113,8 +175,29 @@ class Token(BaseModel):
 
 
 class Session(Token):
-    user: User
+    user: Account
     keys: UserKeys
+    # Only after a second step: send it with the next login to skip that step
+    device_token: str | None = None
+
+
+class SecondStep(BaseModel):
+    """The password was right, the login continues with a code."""
+    ticket: str
+
+
+class TrustedDevice(FromRow):
+    id: int
+    name: str
+    created_at: datetime
+    last_used_at: datetime
+    expires_at: datetime
+
+
+class Activity(FromRow):
+    id: int
+    action: str
+    created_at: datetime
 
 
 class AvatarUpdate(BaseModel):

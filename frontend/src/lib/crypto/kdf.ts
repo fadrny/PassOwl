@@ -6,7 +6,7 @@
  *   wrap  nikdy neopustí prohlížeč a odemyká klíč trezoru
  * Díky různým štítkům nelze z auth klíče spočítat wrap klíč, ať server pošle jakoukoli sůl.
  */
-import { fromBase64, randomBytes, toBase64, utf8 } from './encoding.ts';
+import { type Bytes, fromBase64, randomBytes, toBase64, utf8 } from './encoding.ts';
 
 export const KDF_ITERATIONS = 600_000;
 const MAX_KDF_ITERATIONS = 10_000_000;
@@ -51,15 +51,23 @@ export async function derivePasswordKeys(
 		passwordKey,
 		256
 	);
-	const base = await crypto.subtle.importKey('raw', masterKey, 'HKDF', false, [
+	return splitKey(masterKey);
+}
+
+/** Z jednoho tajemství dva nezávislé klíče: důkaz pro server a klíč, který zůstane v prohlížeči. */
+export async function splitKey(
+	secret: ArrayBuffer | Bytes,
+	label: '' | 'recovery-' = ''
+): Promise<PasswordKeys> {
+	const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, [
 		'deriveBits',
 		'deriveKey'
 	]);
-	const hkdf = (label: string) => ({
+	const hkdf = (purpose: string) => ({
 		name: 'HKDF',
 		hash: 'SHA-256',
 		salt: new Uint8Array(),
-		info: utf8(`passowl/v2/${label}`)
+		info: utf8(`passowl/v2/${label}${purpose}`)
 	});
 
 	const [authKey, wrapKey] = await Promise.all([

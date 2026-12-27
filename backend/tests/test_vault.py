@@ -53,6 +53,9 @@ ENDPOINTS = [
     ("GET", "/users/me"), ("PUT", "/users/me/avatar"), ("GET", "/users/me/contacts"),
     ("PUT", "/users/me/contacts"), ("GET", "/users/lookup"),
     ("PUT", "/users/me/password"), ("POST", "/users/me/delete"), ("POST", "/credentials/import"),
+    ("POST", "/users/me/confirm"), ("PUT", "/users/me/recovery"), ("PUT", "/users/me/two-factor"),
+    ("POST", "/users/me/two-factor/disable"), ("GET", "/users/me/devices"), ("DELETE", "/users/me/devices/1"),
+    ("GET", "/users/me/activity"),
     ("POST", "/auth/renew"), ("POST", "/auth/logout-everywhere"), ("GET", "/shares"), ("POST", "/shares"),
     ("DELETE", "/shares/1"), ("GET", "/admin/users"), ("GET", "/admin/audit-logs"),
     *[(method, f"/{kind}") for kind in KINDS for method in ("GET", "POST")],
@@ -70,10 +73,12 @@ def test_login_is_required(client, method, path):
 
 def test_no_endpoint_is_missing_from_the_login_test(client):
     public = {("GET", "/"), ("GET", "/health"), ("GET", "/auth/kdf"), ("POST", "/auth/register"),
-              ("POST", "/auth/login")}
+              ("POST", "/auth/login"), ("POST", "/auth/login/code"), ("POST", "/auth/login/recovery"),
+              ("POST", "/auth/recovery"), ("POST", "/auth/recovery/finish")}
     documented = set()
     for path, methods in client.get("/openapi.json").json()["paths"].items():
-        path = path.replace("{share_id}", "1").replace("{item_id}", MISSING).replace("{credential_id}", MISSING)
+        for name, value in (("share_id", "1"), ("device_id", "1"), ("item_id", MISSING), ("credential_id", MISSING)):
+            path = path.replace(f"{{{name}}}", value)
         documented |= {(method.upper(), path) for method in methods}
     assert documented - set(ENDPOINTS) - public == set()
 

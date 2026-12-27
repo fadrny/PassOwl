@@ -57,6 +57,18 @@
 	const tasks = $derived(
 		[
 			{
+				done: Boolean(session.user?.recovery_created_at),
+				title: 'Uložte si záchranný kód',
+				text: 'Bez něj zapomenuté hlavní heslo znamená ztrátu všech dat.',
+				href: '/dashboard/settings/security'
+			},
+			{
+				done: Boolean(session.user?.two_factor),
+				title: 'Zapněte ověření druhým krokem',
+				text: 'Uhodnuté heslo pak samo k přihlášení nestačí.',
+				href: '/dashboard/settings/security'
+			},
+			{
 				done: backupIsFresh,
 				title: contacts.backupAt ? 'Obnovte zálohu' : 'Stáhněte si zálohu',
 				text: 'Zašifrovaný soubor vám zůstane, i kdyby tento server zmizel.',

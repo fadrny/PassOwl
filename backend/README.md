@@ -17,6 +17,7 @@ ruff check .
 
 ```bash
 python -m app.cli grant-admin alice    # may read the audit log and the list of users
+python -m app.cli disable-two-factor alice    # lost phone and recovery code, verify who is asking first
 python -m app.cli revoke-admin alice
 python -m app.cli clean-up             # the API does this by itself once a day
 ```

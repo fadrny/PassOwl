@@ -67,3 +67,39 @@ export async function addPassword(page: Page, title: string, password: string) {
 	await form.getByRole('button', { name: 'Přidat heslo' }).click();
 	await expect(form).toBeHidden();
 }
+
+/** Collects everything a page sends to the API, to prove no secret leaves the browser. */
+export function recordRequests(page: Page): string[] {
+	const sent: string[] = [];
+	page.on('request', (request) => {
+		sent.push(decodeURIComponent(request.url()), request.postData() ?? '');
+	});
+	return sent;
+}
+
+export function expectNoPlaintext(sent: string[], secrets: string[]) {
+	const traffic = sent.join('\n');
+	expect(traffic).toContain('wrapped_vault_key');
+	for (const secret of [PASSWORD, ...secrets]) {
+		const base64 = Buffer.from(secret).toString('base64').slice(0, 10);
+		expect(traffic).not.toContain(secret);
+		expect(traffic).not.toContain(base64);
+	}
+}
+
+/** One card on the settings page, found by its heading. */
+export const card = (page: Page, title: string) => page.getByRole('region', { name: title });
+
+/** Reads the code from the screen like a person with a pencil and retypes the group it asks for. */
+export async function keepRecoveryCode(page: Page, button: string) {
+	await expect(page.getByTestId('recovery-code')).toBeVisible();
+	const groups = await page
+		.getByTestId('recovery-code')
+		.locator('li span:last-child')
+		.allInnerTexts();
+	const check = page.getByLabel(/Pro kontrolu opište/);
+	const label = await page.getByText(/Pro kontrolu opište/).innerText();
+	await check.fill(groups[parseInt(label.match(/\d+/)![0]) - 1]);
+	await page.getByRole('button', { name: button }).click();
+	return groups.join('-');
+}

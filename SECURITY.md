@@ -27,14 +27,26 @@ master password + random salt
   sharing with that contact stops until you compare the new code.
 - **Changing the master password** wraps the same vault key again and ends all other sessions.
   Someone who already copied the vault key and the encrypted data can still read that copy.
+- **The recovery code** is 200 random bits made in the browser. Like the master password it gives two
+  independent keys: one proves the code to the server, which stores only its Argon2id hash, the other
+  opens a second wrapped copy of the vault key. Recovering sets a new master password and a new code,
+  turns two-factor login off and ends all sessions and trusted devices.
+- **Two-factor login** (TOTP) is checked by the server. After the right password alone it returns only a
+  single-use ticket valid for 5 minutes, never the wrapped vault key. Each code works once and ten
+  attempts are allowed per account in 15 minutes. The TOTP secret is stored encrypted with a key derived
+  from `SECRET_KEY`.
+- **A trusted device** skips the code for 12 hours in the same tab, or for 30 days when you ask for it. It
+  still needs the master password. A stolen device token is therefore useless on its own.
 - **Keys and the login token live in memory only.** The vault locks after 15 minutes without
   activity, on reload and when the token is refused.
 
 ## What the server can see
 
 Usernames, avatars, who shares with whom, the number and approximate size of records, which
-passwords are in the same category, what is in the trash, times of changes, IP addresses in the hosting provider's logs,
-and an audit log of actions without their content (kept for 90 days). Avatars are public images on Cloudinary.
+passwords are in the same category, what is in the trash, times of changes, names of trusted devices
+(such as "Edge, Windows"), the secret for two-factor login, IP addresses in the hosting provider's logs,
+and an audit log of actions without their content (kept for 90 days). Avatars are public images on
+Cloudinary.
 
 ## What this does not protect against
 
@@ -52,6 +64,10 @@ and an audit log of actions without their content (kept for 90 days). Avatars ar
 - **A weak master password after a database leak.** The slow key derivation helps, a long
   passphrase helps much more.
 - **An infected computer** or a malicious browser extension.
-- **A forgotten master password.** There is no recovery.
+- **Someone who finds your recovery code.** With your username it opens the whole vault, without the
+  master password and without your phone. Keep it like an identity card, away from the computer.
+- **Losing both the master password and the recovery code.** Nobody can open the vault then.
+- **Two-factor login does not protect a stolen database.** It stops others from logging in with your
+  password. Data already copied is protected by the strength of the master password alone.
 - **Clipboard history.** The clipboard is cleared after 30 seconds, but the history kept by
   Windows and other tools is out of the browser's reach.

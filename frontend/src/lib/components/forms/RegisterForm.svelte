@@ -57,8 +57,8 @@
 	<label class="bg-warn-soft text-warn-ink flex gap-3 rounded-lg p-3 text-sm">
 		<input type="checkbox" class="check" required bind:checked={understood} />
 		<span>
-			Rozumím, že zapomenuté hlavní heslo <strong>nelze obnovit</strong>. Bez něj se k uloženým
-			datům nedostanu já ani provozovatel.
+			Rozumím, že zapomenuté hlavní heslo mi <strong>nikdo neobnoví</strong>. Zpátky mě pustí jen
+			záchranný kód, který si po přihlášení uložím.
 		</span>
 	</label>
 

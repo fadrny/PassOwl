@@ -15,7 +15,9 @@ export const api = new Api<string>({
 	securityWorker: (token) => (token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
 	customFetch: async (input, init) => {
 		const response = await fetch(input, init);
-		if (response.status === 401 && !String(input).endsWith('/auth/login')) onUnauthorized();
+		// Při přihlášení a obnově znamená 401 špatné údaje, ne konec relace
+		const signingIn = /\/auth\/(login|recovery)/.test(String(input));
+		if (response.status === 401 && !signingIn) onUnauthorized();
 		return response;
 	}
 });

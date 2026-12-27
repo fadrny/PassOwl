@@ -4,6 +4,7 @@ import {
 	type Page,
 	addPassword,
 	agree,
+	card,
 	expect,
 	login,
 	openEntry,
@@ -18,8 +19,6 @@ import {
 
 const NEW_PASSWORD = 'mrkev-lampa-9-jezero-kilt';
 
-/** One card on the settings page, found by its heading. */
-const card = (page: Page, title: string) => page.getByRole('region', { name: title });
 const openPage = (page: Page, name: string) =>
 	page.getByRole('link', { name, exact: true }).click();
 

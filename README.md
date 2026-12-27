@@ -11,6 +11,8 @@ the browser, so the server stores data it cannot read. Student project for KPTW2
   and contacts can be verified by comparing a code
 - Notes, custom fields, several addresses, login codes (TOTP) and the last 10 passwords in every record
 - Trash with undo, emptied after 30 days
+- Printed recovery code for a forgotten master password or a lost phone
+- Two-factor login with any authenticator app, trusted devices, recent activity
 - Search, favourites, password and passphrase generator, clipboard cleared after 30 seconds
 - Light and dark mode, computer and phone layout, full keyboard control
 - Automatic lock when idle, 15 minutes by default
@@ -59,16 +61,16 @@ More in [backend/README.md](backend/README.md) and [frontend/README.md](frontend
 
 ## Deployment
 
-| Where    | Variable                   | Notes                                                                    |
-| -------- | -------------------------- | ------------------------------------------------------------------------ |
-| Backend  | `DATABASE_URL`             | PostgreSQL connection string                                             |
-| Backend  | `SECRET_KEY`               | At least 32 random bytes. The API refuses to start with an example value |
-| Backend  | `ALLOWED_ORIGINS`          | Address of the frontend, for example `https://passowl.example`           |
-| Backend  | `CLOUDINARY_CLOUD_NAME`    | Only for avatars                                                         |
-| Backend  | `AUDIT_LOG_RETENTION_DAYS` | Optional, 90 by default                                                  |
-| Backend  | `REGISTRATIONS_PER_HOUR`   | Optional, new accounts per hour from one address, 10 by default          |
-| Frontend | `PUBLIC_API_URL`           | Address of the API, needed at build time too                             |
-| Frontend | `SECRET_CLOUDINARY_*`      | Only for avatars                                                         |
+| Where    | Variable                   | Notes                                                                                                                                                             |
+| -------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend  | `DATABASE_URL`             | PostgreSQL connection string                                                                                                                                      |
+| Backend  | `SECRET_KEY`               | At least 32 random bytes. The API refuses to start with an example value. Changing it ends all sessions, and users with two-factor login need their recovery code |
+| Backend  | `ALLOWED_ORIGINS`          | Address of the frontend, for example `https://passowl.example`                                                                                                    |
+| Backend  | `CLOUDINARY_CLOUD_NAME`    | Only for avatars                                                                                                                                                  |
+| Backend  | `AUDIT_LOG_RETENTION_DAYS` | Optional, 90 by default                                                                                                                                           |
+| Backend  | `REGISTRATIONS_PER_HOUR`   | Optional, new accounts per hour from one address, 10 by default                                                                                                   |
+| Frontend | `PUBLIC_API_URL`           | Address of the API, needed at build time too                                                                                                                      |
+| Frontend | `SECRET_CLOUDINARY_*`      | Only for avatars                                                                                                                                                  |
 
 Run `alembic upgrade head` before starting a new version of the backend. Deploy the backend and
 the frontend together when the API changes.

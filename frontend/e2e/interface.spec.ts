@@ -2,15 +2,19 @@ import AxeBuilder from '@axe-core/playwright';
 import {
 	type Page,
 	addPassword,
+	card,
 	expect,
+	keepRecoveryCode,
 	login,
 	openEntry,
 	register,
 	row,
 	run,
+	PASSWORD,
 	test,
 	unlock
 } from './helpers.ts';
+import { totpCode, parseTotp } from '../src/lib/crypto/totp.ts';
 
 const PHONE = { width: 360, height: 740 };
 const DESKTOP = { width: 1280, height: 800 };
@@ -43,7 +47,7 @@ for (const [device, size] of Object.entries({ computer: DESKTOP, phone: PHONE })
 	test(`screens are accessible on a ${device}`, async ({ page }) => {
 		test.setTimeout(90_000);
 		await page.setViewportSize(size);
-		for (const path of ['', 'login', 'register']) {
+		for (const path of ['', 'login', 'register', 'recovery']) {
 			await page.goto(`/${path}`);
 			await audit(page, path || 'home');
 		}
@@ -135,6 +139,32 @@ for (const [device, size] of Object.entries({ computer: DESKTOP, phone: PHONE })
 			await nav(page, section);
 			await audit(page, `settings-${section}`);
 		}
+		await nav(page, 'Zabezpečení');
+		await card(page, 'Záchranný kód').getByLabel('Hlavní heslo').fill(PASSWORD);
+		await page.getByRole('button', { name: 'Vytvořit záchranný kód' }).click();
+		await expect(page.getByTestId('recovery-code')).toBeVisible();
+		await audit(page, 'recovery-code');
+		await keepRecoveryCode(page, 'Mám ho uložený');
+		await page.getByRole('button', { name: 'Nastavit' }).click();
+		await card(page, 'Ověření druhým krokem').scrollIntoViewIfNeeded();
+		await audit(page, 'two-factor-setup');
+		const secret = (await page.getByTestId('two-factor-secret').innerText()).replaceAll(' ', '');
+		await page
+			.getByLabel('Kód z aplikace')
+			.fill(await totpCode(parseTotp(secret)!, Date.now() - 30_000));
+		await card(page, 'Ověření druhým krokem').getByLabel('Hlavní heslo').fill(PASSWORD);
+		await page.getByRole('button', { name: 'Zapnout' }).click();
+		await expect(page.getByRole('button', { name: 'Vypnout' })).toBeVisible();
+		await page.reload();
+		await unlock(page);
+		await audit(page, 'second-step');
+		await page
+			.getByLabel('Kód z ověřovací aplikace')
+			.fill(await totpCode(parseTotp(secret)!, Date.now()));
+		await page.getByRole('button', { name: 'Potvrdit' }).click();
+		await nav(page, 'Zařízení');
+		await expect(page.getByRole('list', { name: 'Důvěryhodná zařízení' })).toBeVisible();
+		await audit(page, 'devices');
 		await nav(page, 'PassOwl');
 		await expect(page.getByText('Naposledy upravené')).toBeVisible();
 		await audit(page, 'overview');

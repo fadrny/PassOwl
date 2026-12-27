@@ -18,6 +18,9 @@
 <AuthCard title="Přihlásit se do účtu">
 	<LoginForm {registered} />
 	{#snippet footer()}
+		<p>
+			<a href="/recovery" class="link inline-flex min-h-11 items-center">Zapomenuté hlavní heslo</a>
+		</p>
 		<p class="text-muted">
 			Nemáte vytvořený účet? <a href="/register" class="link">Zaregistrujte se</a>
 		</p>

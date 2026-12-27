@@ -1,12 +1,14 @@
 <script lang="ts">
+	import SecondStep from './SecondStep.svelte';
 	import AuthCard from '../layout/AuthCard.svelte';
 	import Button from '../ui/Button.svelte';
 	import ErrorMessage from '../ui/ErrorMessage.svelte';
 	import PasswordInput from '../ui/PasswordInput.svelte';
-	import { session } from '#lib/session.svelte.ts';
+	import { type PendingLogin, session } from '#lib/session.svelte.ts';
 	import { errorMessage } from '#lib/utils/errors.ts';
 
 	let password = $state('');
+	let pending = $state.raw<PendingLogin | null>(null);
 	let error = $state('');
 	let loading = $state(false);
 
@@ -15,7 +17,7 @@
 		loading = true;
 		error = '';
 		try {
-			await session.login(session.username, password);
+			pending = await session.login(session.username, password);
 		} catch (err) {
 			error = errorMessage(err, 'Trezor se nepodařilo odemknout');
 		} finally {
@@ -37,36 +39,43 @@
 
 <main class="flex flex-1 flex-col px-5 py-10">
 	<AuthCard title="Trezor je zamčený" asleep={!loading}>
-		<form
-			{@attach focusPassword}
-			class="space-y-5"
-			onsubmit={(event) => {
-				event.preventDefault();
-				unlock();
-			}}
-		>
-			<p class="text-muted text-center">
-				Pokračujte hlavním heslem uživatele <strong class="text-ink">{session.username}</strong>.
-			</p>
-			<input type="hidden" name="username" autocomplete="username" value={session.username} />
-			<PasswordInput
-				id="unlock-password"
-				label="Hlavní heslo"
-				autocomplete="current-password"
-				required
-				bind:value={password}
-			/>
-			{#if error}
-				<ErrorMessage message={error} />
-			{/if}
-			<Button type="submit" size="lg" full {loading}>
-				{loading ? 'Odemykání...' : 'Odemknout'}
-			</Button>
-		</form>
+		{#if pending}
+			<SecondStep {pending} onDone={() => {}} onCancel={() => (pending = null)} />
+		{:else}
+			<form
+				{@attach focusPassword}
+				class="space-y-5"
+				onsubmit={(event) => {
+					event.preventDefault();
+					unlock();
+				}}
+			>
+				<p class="text-muted text-center">
+					Pokračujte hlavním heslem uživatele <strong class="text-ink">{session.username}</strong>.
+				</p>
+				<input type="hidden" name="username" autocomplete="username" value={session.username} />
+				<PasswordInput
+					id="unlock-password"
+					label="Hlavní heslo"
+					autocomplete="current-password"
+					required
+					bind:value={password}
+				/>
+				{#if error}
+					<ErrorMessage message={error} />
+				{/if}
+				<Button type="submit" size="lg" full {loading}>
+					{loading ? 'Odemykání...' : 'Odemknout'}
+				</Button>
+			</form>
+		{/if}
 		{#snippet footer()}
-			<button type="button" class="link min-h-11" onclick={() => session.logout()}>
-				Přihlásit jiného uživatele
-			</button>
+			<div class="flex flex-wrap justify-center gap-x-6">
+				<a href="/recovery" class="link inline-flex min-h-11 items-center">Zapomenuté heslo</a>
+				<button type="button" class="link min-h-11" onclick={() => session.logout()}>
+					Přihlásit jiného uživatele
+				</button>
+			</div>
 		{/snippet}
 	</AuthCard>
 	<p class="text-muted mx-auto mt-6 max-w-md text-center text-sm">

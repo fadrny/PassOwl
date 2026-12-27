@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from . import maintenance
 from .body_limit import BodyLimitMiddleware
 from .config import get_settings
-from .routers import admin, auth, credentials, items, shares, trash, users
+from .routers import admin, auth, credentials, items, security, shares, trash, users
 
 MAX_BODY_BYTES = 2 * 1024 * 1024
 
@@ -62,7 +62,7 @@ def integrity_error(_request: Request, _error: IntegrityError):
     return JSONResponse({"detail": "This record already exists"}, status_code=409)
 
 
-for module in (auth, users, credentials, shares, trash, admin):
+for module in (auth, users, security, credentials, shares, trash, admin):
     app.include_router(module.router)
 app.include_router(items.notes)
 app.include_router(items.categories)

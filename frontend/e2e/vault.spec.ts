@@ -1,10 +1,10 @@
 import {
-	PASSWORD,
-	type Page,
 	agree,
 	expect,
+	expectNoPlaintext,
 	login,
 	openEntry,
+	recordRequests,
 	register,
 	reveal,
 	row,
@@ -30,25 +30,6 @@ const SECRETS = {
 	note: 'Tajny-obsah-poznamky',
 	category: 'Tajna-kategorie'
 };
-
-/** Collects everything a page sends to the API, to prove no secret leaves the browser. */
-function recordRequests(page: Page): string[] {
-	const sent: string[] = [];
-	page.on('request', (request) => {
-		sent.push(decodeURIComponent(request.url()), request.postData() ?? '');
-	});
-	return sent;
-}
-
-function expectNoPlaintext(sent: string[]) {
-	const traffic = sent.join('\n');
-	expect(traffic).toContain('wrapped_vault_key');
-	for (const secret of [PASSWORD, ...Object.values(SECRETS)]) {
-		const base64 = Buffer.from(secret).toString('base64').slice(0, 10);
-		expect(traffic).not.toContain(secret);
-		expect(traffic).not.toContain(base64);
-	}
-}
 
 test('two users share a password from first login to revocation', async ({ browser }) => {
 	test.setTimeout(120_000);
@@ -194,7 +175,7 @@ test('two users share a password from first login to revocation', async ({ brows
 		await expect(row(pageA, SECRETS.title)).toBeVisible();
 	});
 
-	expectNoPlaintext(sentA);
+	expectNoPlaintext(sentA, Object.values(SECRETS));
 	expect(sentB.join('\n')).not.toContain(SECRETS.password);
 	expect(problems).toEqual([]);
 });

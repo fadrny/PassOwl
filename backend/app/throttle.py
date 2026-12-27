@@ -1,7 +1,8 @@
 """Rate limiting with counters in PostgreSQL, so restarts and extra workers share them.
 
-Limits never lock an account: buckets always contain the client's address, so an attacker
-can only slow down themselves.
+Limits never lock an account: buckets contain the client's address, so an attacker can only slow
+down themselves. The one exception is the second login step. Six digits need a limit that more
+addresses cannot stretch, and only someone who knows the master password can reach it.
 """
 import hashlib
 import hmac
@@ -30,6 +31,8 @@ QUARTER_HOUR = timedelta(minutes=15)
 SALTS_PER_IP = Limit("salts-ip", 60, QUARTER_HOUR)
 LOGIN_PER_IP = Limit("login-ip", 60, QUARTER_HOUR)
 LOGIN_PER_USER_AND_IP = Limit("login-user-ip", 10, QUARTER_HOUR)
+RECOVERY_PER_USER_AND_IP = Limit("recovery-user-ip", 10, QUARTER_HOUR)
+SECOND_STEP_PER_USER = Limit("second-step-user", 10, QUARTER_HOUR)
 SEARCH_PER_USER = Limit("search-user", 60, QUARTER_HOUR)
 
 
