@@ -6,45 +6,29 @@
 	}
 
 	let { class: className = 'size-8', asleep = false }: Props = $props();
+
+	const EYES = [2, 10];
 </script>
 
-<svg class="shrink-0 {className}" viewBox="0 0 64 64" aria-hidden="true">
+<!-- Sova z athénské mince, překreslená do mřížky 16 × 16 -->
+<svg
+	class="shrink-0 {className}"
+	viewBox="0 0 16 16"
+	shape-rendering="crispEdges"
+	aria-hidden="true"
+>
 	<path
-		d="M10 6c6 0 10 3 13 6h18c3-3 7-6 13-6-1 5-2 9-2 13v17c0 13-9 22-20 22S12 49 12 36V19c0-4-1-8-2-13z"
-		fill="#4f46e5"
+		fill="currentColor"
+		fill-rule="evenodd"
+		d="M0 0h1v1h1v1h2v1h8V2h2V1h1V0h1v12h-1v2h-1v1h-2v1H4v-1H2v-1H1v-2H0zM2 4v1H1v4h1v1h4V9h1V5H6V4zM10 4v1H9v4h1v1h4V9h1V5h-1V4zM4 13v1h1v-1zM7 13v1h2v-1zM11 13v1h1v-1z"
 	/>
-	<path d="M20 42c3-3 6-3 8 0 2-3 6-3 8 0 2-3 5-3 8 0 0 8-5 14-12 14s-12-6-12-14z" fill="#a5a0ff" />
-	<circle cx="22" cy="26" r="10" fill="#fff" />
-	<circle cx="42" cy="26" r="10" fill="#fff" />
-	<g class={['eyes', { 'hidden-eyes': asleep }]}>
-		<circle cx="22" cy="26" r="6" fill="#f5b83d" />
-		<circle cx="42" cy="26" r="6" fill="#f5b83d" />
-		<circle cx="22" cy="26" r="3" fill="#1b1a33" />
-		<circle cx="42" cy="26" r="3" fill="#1b1a33" />
-	</g>
-	<g
-		class={['eyes', { 'hidden-eyes': !asleep }]}
-		fill="none"
-		stroke="#1b1a33"
-		stroke-width="2.5"
-		stroke-linecap="round"
-	>
-		<path d="M16 26c3 4 9 4 12 0" />
-		<path d="M36 26c3 4 9 4 12 0" />
-	</g>
-	<path d="M32 30l4 5-4 6-4-6z" fill="#f59e0b" />
+	{#each EYES as x (x)}
+		{#if asleep}
+			<path fill="currentColor" d="M{x - 1} 7h6v1h-6z" />
+		{:else}
+			<path fill="var(--gold)" d="M{x} 5h4v4h-4z" />
+			<path fill="var(--on-gold)" d="M{x + 1} 6h2v2h-2z" />
+		{/if}
+	{/each}
+	<path fill="var(--gold)" d="M7 9h2v2H7z" />
 </svg>
-
-<style>
-	.eyes {
-		transform-origin: 32px 26px;
-		transition:
-			opacity 0.2s,
-			transform 0.25s;
-	}
-
-	.hidden-eyes {
-		opacity: 0;
-		transform: scaleY(0.1);
-	}
-</style>

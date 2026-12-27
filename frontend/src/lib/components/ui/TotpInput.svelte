@@ -46,7 +46,7 @@
 	}
 </script>
 
-<div class="bg-sunken space-y-3 rounded-lg p-3">
+<div class="bg-sunken space-y-3 p-3">
 	<Input
 		id="credential-totp"
 		label="Klíč pro ověřovací kódy"

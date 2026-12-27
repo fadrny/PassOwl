@@ -31,7 +31,7 @@
 	class="fixed inset-x-0 top-auto bottom-20 m-auto w-full max-w-md overflow-visible border-0 bg-transparent px-4 md:bottom-6"
 >
 	{#if locking}
-		<div class="shadow-float rounded-lg">
+		<div class="raised">
 			<Callout kind="warning" role="alert">
 				<p>
 					Pro nečinnost se trezor zamkne za {session.secondsToLock} s. Neuložené změny se ztratí.
@@ -42,7 +42,7 @@
 	{/if}
 	{#each toasts.items as toast (toast.id)}
 		<div
-			class="bg-ink text-ground shadow-float mt-2 flex items-center gap-3 rounded-lg py-1.5 pr-1.5 pl-4 text-sm"
+			class="raised bg-ink! text-ground mt-3 flex items-center gap-3 py-1.5 pr-1.5 pl-4 text-sm"
 			role={toast.kind === 'error' ? 'alert' : undefined}
 		>
 			{#if toast.kind === 'error'}<Icon name="warning" />{/if}
@@ -50,7 +50,7 @@
 			{#if toast.action}
 				<button
 					type="button"
-					class="min-h-11 rounded-md px-3 font-bold underline underline-offset-4"
+					class="min-h-11 px-3 font-bold underline underline-offset-4"
 					onclick={() => act(toast)}
 				>
 					{toast.action.label}
@@ -58,7 +58,7 @@
 			{/if}
 			<button
 				type="button"
-				class="inline-flex size-11 items-center justify-center rounded-md"
+				class="inline-flex size-11 items-center justify-center"
 				aria-label="Skrýt hlášení"
 				onclick={() => toasts.dismiss(toast.id)}
 			>

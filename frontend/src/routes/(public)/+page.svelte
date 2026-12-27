@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
 	import Icon from '#lib/components/ui/Icon.svelte';
-	import Owl from '#lib/components/ui/Owl.svelte';
+	import Plate from '#lib/components/ui/Plate.svelte';
 	import type { IconName } from '#lib/components/ui/icons.ts';
 
 	const FEATURES: { icon: IconName; title: string; text: string }[] = [
@@ -27,25 +27,39 @@
 	<title>PassOwl - správce hesel</title>
 </svelte:head>
 
-<div class="mx-auto my-auto w-full max-w-5xl">
-	<div class="flex flex-col items-center text-center">
-		<Owl class="size-24 sm:size-28" />
-		<h1 class="mt-5 text-5xl font-bold tracking-tight sm:text-7xl">PassOwl</h1>
-		<p class="text-muted mt-6 max-w-xl text-lg text-pretty sm:text-xl">
-			Aplikace pro ukládání, správu a sdílení hesel s koncovým šifrováním
+<div
+	class="mx-auto grid w-full max-w-7xl flex-1 px-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center"
+>
+	<!-- Mince s Athéninou sovou místo Měsíce na Dürerově mapě oblohy -->
+	<div
+		class="relative mx-auto aspect-square w-full max-w-md max-lg:-mb-6 lg:order-2 lg:-mr-24 lg:w-[calc(100%+6rem)] lg:max-w-none"
+	>
+		<Plate name="owl" class="dark-hidden" />
+		<Plate name="owl-night" class="light-hidden" />
+		<Plate name="owl-gold" class="owl-gold wake text-gold" />
+	</div>
+
+	<div class="relative pb-10 lg:py-16">
+		<h1 class="font-display text-[clamp(6rem,14vw,12.5rem)] leading-[0.8] font-bold">PassOwl</h1>
+		<p class="mt-6 max-w-md text-xl text-pretty">
+			Aplikace pro ukládání, správu a sdílení hesel s&nbsp;koncovým šifrováním
 		</p>
-		<div class="mt-8 flex flex-wrap justify-center gap-3">
+		<div class="mt-8 flex flex-wrap gap-3">
 			<Button href="/login" size="lg">Přihlásit se</Button>
 			<Button href="/register" size="lg" variant="secondary">Registrovat se</Button>
 		</div>
 	</div>
+</div>
 
-	<ul class="mt-16 grid gap-8 md:grid-cols-3">
+<div class="border-ink bg-surface border-t-2">
+	<ul
+		class="divide-ink mx-auto grid max-w-7xl px-5 max-md:divide-y-2 sm:px-8 md:grid-cols-3 md:divide-x-2"
+	>
 		{#each FEATURES as { icon, title, text } (title)}
-			<li>
-				<Icon name={icon} class="text-accent-ink size-7" />
-				<h2 class="mt-3 text-lg font-bold">{title}</h2>
-				<p class="text-muted mt-1">{text}</p>
+			<li class="py-6 md:px-6 md:first:pl-0 md:last:pr-0 lg:px-8 lg:py-8">
+				<Icon name={icon} class="size-7" />
+				<h2 class="font-display mt-3 text-3xl leading-none font-bold">{title}</h2>
+				<p class="text-muted mt-2 max-w-prose">{text}</p>
 			</li>
 		{/each}
 	</ul>

@@ -1,4 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
+import { parseTotp, totpCode } from '../src/lib/crypto/totp.ts';
 
 export { type Page, expect, test };
 
@@ -30,6 +31,16 @@ export async function unlock(page: Page, password = PASSWORD) {
 	await page.getByRole('button', { name: 'Odemknout' }).click();
 }
 
+/**
+ * What an authenticator app shows now, one period ago or one period ahead. The server accepts one
+ * period of difference, so near the end of a period it waits for the next one to begin.
+ */
+export async function authenticatorCode(secret: string, period: -1 | 0 | 1) {
+	const left = 30_000 - (Date.now() % 30_000);
+	if (left < 6_000) await new Promise((resolve) => setTimeout(resolve, left + 100));
+	return totpCode(parseTotp(secret)!, Date.now() + period * 30_000);
+}
+
 /** One line of the password list. */
 export const row = (page: Page, text: string) =>
 	page.getByRole('list', { name: 'Hesla' }).getByRole('listitem').filter({ hasText: text });
@@ -55,7 +66,13 @@ export async function agree(page: Page, action: string | RegExp) {
 
 export async function openSettings(page: Page, section: string) {
 	await page.getByRole('link', { name: 'Nastavení', exact: true }).click();
-	await page.getByRole('link', { name: section, exact: true }).click();
+	const link = page.getByRole('link', { name: section, exact: true });
+	await link.click();
+	await expect(link).toHaveAttribute('aria-current', 'page');
+	// SvelteKit then moves focus to the top of the page, and text typed at that moment would be lost
+	await page.evaluate(
+		() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+	);
 }
 
 export async function addPassword(page: Page, title: string, password: string) {

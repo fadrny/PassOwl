@@ -53,9 +53,7 @@
 			{#each logs as log (log.id)}
 				{const action = $derived(describeAction(log.action))}
 				<li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
-					<span
-						class="rounded-full px-2.5 py-0.5 text-sm font-semibold {TONE_CLASSES[action.tone]}"
-					>
+					<span class="px-2.5 py-0.5 text-sm font-semibold {TONE_CLASSES[action.tone]}">
 						{action.label}
 					</span>
 					<span class="font-semibold">

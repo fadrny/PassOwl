@@ -16,7 +16,7 @@
 <button
 	type="button"
 	{...rest}
-	class="hover:bg-sunken hover:text-ink inline-flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors disabled:opacity-50 {tone}"
+	class="hover:bg-sunken hover:text-ink inline-flex size-11 shrink-0 items-center justify-center transition-colors disabled:opacity-50 {tone}"
 	aria-label={label}
 	title={label}
 >

@@ -4,6 +4,7 @@ import {
 	addAuthenticator,
 	addPasskey,
 	addPassword,
+	authenticatorCode,
 	card,
 	expect,
 	keepRecoveryCode,
@@ -16,7 +17,6 @@ import {
 	test,
 	unlock
 } from './helpers.ts';
-import { totpCode, parseTotp } from '../src/lib/crypto/totp.ts';
 
 const PHONE = { width: 360, height: 740 };
 const DESKTOP = { width: 1280, height: 800 };
@@ -155,9 +155,7 @@ for (const [device, size] of Object.entries({ computer: DESKTOP, phone: PHONE })
 		await card(page, 'Ověření druhým krokem').scrollIntoViewIfNeeded();
 		await audit(page, 'two-factor-setup');
 		const secret = (await page.getByTestId('two-factor-secret').innerText()).replaceAll(' ', '');
-		await page
-			.getByLabel('Kód z aplikace')
-			.fill(await totpCode(parseTotp(secret)!, Date.now() - 30_000));
+		await page.getByLabel('Kód z aplikace').fill(await authenticatorCode(secret, -1));
 		await card(page, 'Ověření druhým krokem').getByLabel('Hlavní heslo').fill(PASSWORD);
 		await page.getByRole('button', { name: 'Zapnout' }).click();
 		await expect(page.getByRole('button', { name: 'Vypnout' })).toBeVisible();
@@ -170,9 +168,7 @@ for (const [device, size] of Object.entries({ computer: DESKTOP, phone: PHONE })
 		await unlock(page);
 		await expect(page.getByLabel('Kód z ověřovací aplikace')).toBeVisible();
 		await audit(page, 'second-step');
-		await page
-			.getByLabel('Kód z ověřovací aplikace')
-			.fill(await totpCode(parseTotp(secret)!, Date.now()));
+		await page.getByLabel('Kód z ověřovací aplikace').fill(await authenticatorCode(secret, 0));
 		await page.getByRole('button', { name: 'Potvrdit' }).click();
 		await nav(page, 'Zařízení');
 		await expect(page.getByRole('list', { name: 'Důvěryhodná zařízení' })).toBeVisible();

@@ -80,7 +80,7 @@
 	{/if}
 
 	{#if preview}
-		<div class="bg-sunken space-y-2 rounded-lg p-4 text-sm">
+		<div class="bg-sunken space-y-2 p-4 text-sm">
 			<p class="font-semibold">{preview.source}</p>
 			<p>
 				Přibude hesel: {preview.credentials.length}, poznámek: {preview.notes.length}, kategorií:

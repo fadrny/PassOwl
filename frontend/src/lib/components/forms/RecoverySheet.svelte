@@ -56,7 +56,7 @@
 {/snippet}
 
 <div class="space-y-5">
-	<div class="border-line rounded-lg border-2 border-dashed p-4" data-testid="recovery-code">
+	<div class="border-line border-2 border-dashed p-4" data-testid="recovery-code">
 		{@render codeGrid('text-lg')}
 	</div>
 	<div class="flex flex-wrap items-center gap-2">

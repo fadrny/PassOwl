@@ -141,7 +141,7 @@
 	</div>
 
 	{#each form.fields as field, index (index)}
-		<fieldset class="bg-sunken space-y-3 rounded-lg p-3">
+		<fieldset class="bg-sunken space-y-3 p-3">
 			<legend class="sr-only">Vlastní pole {index + 1}</legend>
 			<Input
 				id="field-label-{index}"

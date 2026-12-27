@@ -35,7 +35,7 @@
 			{#each all ? entries : entries.slice(0, SHORT) as entry (entry.id)}
 				{const { label, tone } = $derived(describeAction(entry.action))}
 				<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
-					<span class="rounded-md px-2 py-0.5 text-sm font-semibold {TONE_CLASSES[tone]}">
+					<span class="px-2 py-0.5 text-sm font-semibold {TONE_CLASSES[tone]}">
 						{label}
 					</span>
 					<span class="text-muted text-sm">{formatDateTime(entry.created_at)}</span>

@@ -2,8 +2,8 @@
 	import { goto } from '$app/navigation';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Icon from '#lib/components/ui/Icon.svelte';
+	import StarChart from '#lib/components/ui/StarChart.svelte';
 	import Tile from '#lib/components/ui/Tile.svelte';
-	import type { IconName } from '#lib/components/ui/icons.ts';
 	import { contacts } from '#lib/contacts.svelte.ts';
 	import { type Entry, selectEntries, toEntries } from '#lib/entries.ts';
 	import { session } from '#lib/session.svelte.ts';
@@ -29,24 +29,21 @@
 	);
 	const isEmpty = $derived(vault.credentials.length + vault.notes.length === 0);
 
-	const cards = $derived<{ href: string; icon: IconName; tone: string; text: string }[]>([
+	const counts = $derived([
 		{
 			href: '/dashboard/passwords',
-			icon: 'key',
-			tone: 'bg-accent-soft text-accent-ink',
-			text: `${vault.credentials.length} ${plural(vault.credentials.length, 'heslo', 'hesla', 'hesel')}`
+			count: vault.credentials.length,
+			label: plural(vault.credentials.length, 'heslo', 'hesla', 'hesel')
 		},
 		{
 			href: '/dashboard/notes',
-			icon: 'note',
-			tone: 'bg-ok-soft text-ok-ink',
-			text: `${vault.notes.length} ${plural(vault.notes.length, 'poznámka', 'poznámky', 'poznámek')}`
+			count: vault.notes.length,
+			label: plural(vault.notes.length, 'poznámka', 'poznámky', 'poznámek')
 		},
 		{
 			href: '/dashboard/categories',
-			icon: 'folder',
-			tone: 'bg-warn-soft text-warn-ink',
-			text: `${vault.categories.length} ${plural(vault.categories.length, 'kategorie', 'kategorie', 'kategorií')}`
+			count: vault.categories.length,
+			label: plural(vault.categories.length, 'kategorie', 'kategorie', 'kategorií')
 		}
 	]);
 
@@ -90,46 +87,51 @@
 	<title>Přehled - PassOwl</title>
 </svelte:head>
 
-{#if isEmpty}
-	<div class="border-line rounded-xl border-4 border-dashed p-6 sm:p-10">
-		<h1 class="text-3xl font-bold">Vítejte v PassOwl!</h1>
-		<p class="text-muted mt-2 max-w-prose text-lg">
-			Trezor je připravený a prázdný. Začněte prvním heslem, nebo si přeneste všechna z prohlížeče
-			či jiného správce.
-		</p>
-		<div class="mt-6 flex flex-wrap gap-3">
-			<Button href="/dashboard/passwords" icon="plus">Přidat první heslo</Button>
-			<Button href="/dashboard/settings/backups" icon="download" variant="secondary">
-				Přenést hesla
-			</Button>
-		</div>
+<section
+	class="bg-night text-on-night border-ink grid items-center gap-6 border-2 p-5 sm:p-8 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
+>
+	<div>
+		{#if isEmpty}
+			<h1 class="font-display text-5xl leading-none font-bold sm:text-6xl">Vítejte v PassOwl!</h1>
+			<p class="mt-4 max-w-prose text-lg">
+				Trezor je připravený a prázdný. Začněte prvním heslem, nebo si přeneste všechna z prohlížeče
+				či jiného správce.
+			</p>
+			<div class="mt-6 flex flex-wrap gap-3">
+				<Button href="/dashboard/passwords" icon="plus" variant="secondary">
+					Přidat první heslo
+				</Button>
+				<Button href="/dashboard/settings/backups" icon="download" variant="secondary">
+					Přenést hesla
+				</Button>
+			</div>
+		{:else}
+			<h1 class="font-display text-5xl leading-none font-bold wrap-break-word sm:text-6xl">
+				Vítejte, {session.username}
+			</h1>
+			<ul class="mt-6 flex flex-wrap gap-x-8 gap-y-2 sm:mt-10">
+				{#each counts as { href, count, label } (href)}
+					<li>
+						<a {href} class="hover:text-gold block">
+							<span class="font-display block text-7xl leading-none font-bold">{count}</span>
+							<span class="underline underline-offset-4">{label}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	</div>
-{:else}
-	<h1 class="text-2xl font-bold">Vítejte, {session.username}</h1>
-{/if}
-
-<ul class="mt-5 grid grid-cols-3 gap-3 sm:gap-5">
-	{#each cards as { href, icon, tone, text } (href)}
-		<li>
-			<a
-				{href}
-				class="card hover:shadow-float flex h-full flex-col gap-3 p-3 transition-shadow sm:flex-row sm:items-center sm:p-5"
-			>
-				<span class="flex size-11 shrink-0 items-center justify-center rounded-lg {tone}">
-					<Icon name={icon} class="size-6" />
-				</span>
-				<span class="font-semibold sm:text-lg">{text}</span>
-			</a>
-		</li>
-	{/each}
-</ul>
+	<StarChart {entries} class="mx-auto w-full max-w-88" />
+</section>
 
 <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start">
 	{#if lists.length > 0}
 		<div class="min-w-0 space-y-5">
 			{#each lists as { title, items } (title)}
 				<section class="card overflow-hidden" aria-label={title}>
-					<h2 class="px-5 pt-4 pb-2 text-lg font-bold">{title}</h2>
+					<h2 class="border-ink font-display border-b-2 px-5 pt-3 pb-2 text-2xl font-bold">
+						{title}
+					</h2>
 					<ul class="divide-line divide-y">
 						{#each items as entry (entry.key)}
 							<li>
@@ -156,7 +158,12 @@
 
 	{#if !isEmpty}
 		<section class="card overflow-hidden" aria-labelledby="tasks-heading">
-			<h2 id="tasks-heading" class="px-5 pt-4 pb-2 text-lg font-bold">Ať o nic nepřijdete</h2>
+			<h2
+				id="tasks-heading"
+				class="border-ink font-display border-b-2 px-5 pt-3 pb-2 text-2xl font-bold"
+			>
+				Ať o nic nepřijdete
+			</h2>
 			{#if tasks.length === 0}
 				<p class="text-ok-ink flex items-center gap-3 px-5 pb-5">
 					<Icon name="shield" /> Všechno důležité máte hotové.

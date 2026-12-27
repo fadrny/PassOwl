@@ -15,7 +15,7 @@
 <!-- Čtečky potřebují tmavý kód na světlém podkladu i v tmavém vzhledu -->
 <svg
 	viewBox="0 0 {rows.length} {rows.length}"
-	class="border-line size-52 rounded-lg border bg-white text-black"
+	class="border-line size-52 border bg-white text-black"
 	shape-rendering="crispEdges"
 	role="img"
 	aria-label={label}

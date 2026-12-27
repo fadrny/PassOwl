@@ -50,9 +50,7 @@
 						class="hover:bg-sunken flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
 						onclick={() => (editing = category)}
 					>
-						<span
-							class="size-4 shrink-0 rounded-full"
-							style="background-color: {getSafeColor(category.color)}"
+						<span class="size-4 shrink-0" style="background-color: {getSafeColor(category.color)}"
 						></span>
 						<span class="min-w-0 flex-1 truncate font-semibold">{category.name}</span>
 						<span class="text-muted text-sm">

@@ -54,7 +54,7 @@
 
 	<NewPasswordFields bind:this={fields} bind:password {username} />
 
-	<label class="bg-warn-soft text-warn-ink flex gap-3 rounded-lg p-3 text-sm">
+	<label class="bg-warn-soft text-warn-ink flex gap-3 p-3 text-sm">
 		<input type="checkbox" class="check" required bind:checked={understood} />
 		<span>
 			Rozumím, že zapomenuté hlavní heslo mi <strong>nikdo neobnoví</strong>. Zpátky mě pustí jen

@@ -46,8 +46,8 @@
 			<a
 				href="/dashboard/settings/{id}"
 				aria-current={active ? 'page' : undefined}
-				class="flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 font-semibold {active
-					? 'bg-accent-soft text-accent-ink'
+				class="flex min-h-11 shrink-0 items-center gap-3 px-3 font-semibold {active
+					? 'bg-accent text-on-accent'
 					: 'text-muted hover:bg-sunken hover:text-ink'}"
 			>
 				<Icon name={icon} />

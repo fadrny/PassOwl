@@ -77,7 +77,7 @@
 				Přečtěte ho kontaktu po telefonu nebo osobně. Není tajný, ale neposílejte ho přes PassOwl.
 			</p>
 			{#await ownCode then code}
-				<div class="bg-sunken mt-3 flex items-center gap-2 rounded-lg py-1 pr-1 pl-3">
+				<div class="bg-sunken mt-3 flex items-center gap-2 py-1 pr-1 pl-3">
 					<div class="flex-1"><ContactCode {code} testid="own-code" /></div>
 					<CopyButton label="Kopírovat kód" value={code} />
 				</div>

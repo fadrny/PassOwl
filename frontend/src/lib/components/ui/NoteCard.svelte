@@ -13,7 +13,7 @@
 <li class="mb-4 break-inside-avoid">
 	<button
 		type="button"
-		class="card hover:shadow-float w-full p-4 text-left transition-shadow"
+		class="card hover:bg-sunken w-full p-4 text-left"
 		onclick={() => onEdit(note)}
 	>
 		<span class="line-clamp-2 text-lg leading-tight font-semibold">{note.title}</span>

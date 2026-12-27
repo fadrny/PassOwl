@@ -1,8 +1,8 @@
-import { parseTotp, totpCode } from '../src/lib/crypto/totp.ts';
 import {
 	PASSWORD,
 	type Page,
 	addPassword,
+	authenticatorCode,
 	card,
 	expect,
 	expectNoPlaintext,
@@ -19,9 +19,8 @@ import {
 
 const NEW_PASSWORD = 'mrkev-lampa-9-jezero-kilt';
 
-/** A code works only once, so each step of a test uses the next one. */
-const phone = (secret: string, period: -1 | 0 | 1) =>
-	totpCode(parseTotp(secret)!, Date.now() + period * 30_000);
+// A code works only once, so each step of a test uses the next one
+const phone = authenticatorCode;
 
 async function firstStep(page: Page, username: string) {
 	await page.goto('/login');

@@ -62,14 +62,13 @@
 			{#each CATEGORY_COLORS as color (color.value)}
 				<button
 					type="button"
-					class="flex min-h-11 flex-col items-center rounded-lg p-2 ring-inset {form.color ===
-					color.value
-						? 'bg-accent-soft ring-accent-ink ring-2'
+					class="flex min-h-11 flex-col items-center p-2 ring-inset {form.color === color.value
+						? 'bg-accent-soft ring-ink ring-2'
 						: 'ring-line hover:bg-sunken ring-1'}"
 					aria-pressed={form.color === color.value}
 					onclick={() => (form.color = color.value)}
 				>
-					<span class="mb-1 h-6 w-6 rounded-full" style="background-color: {color.value}"></span>
+					<span class="mb-1 h-6 w-6" style="background-color: {color.value}"></span>
 					<span class="text-center text-xs">{color.name}</span>
 				</button>
 			{/each}

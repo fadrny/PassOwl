@@ -43,7 +43,7 @@
 	<PasskeyButton primary={passkeyFirst} onUse={() => session.loginWithPasskey()} />
 {/snippet}
 
-<main class="flex flex-1 flex-col px-5 py-10">
+<main class="flex flex-1 flex-col">
 	<AuthCard title="Trezor je zamčený" asleep={!loading}>
 		{#if pending}
 			<SecondStep {pending} onDone={() => {}} onCancel={() => (pending = null)} />
@@ -59,7 +59,7 @@
 					unlock();
 				}}
 			>
-				<p class="text-muted text-center">
+				<p class="text-muted">
 					{passkeyFirst ? 'Nebo zadejte hlavní heslo' : 'Pokračujte hlavním heslem'} uživatele
 					<strong class="text-ink">{session.username}</strong>.
 				</p>
@@ -89,15 +89,15 @@
 			{/if}
 		{/if}
 		{#snippet footer()}
-			<div class="flex flex-wrap justify-center gap-x-6">
+			<div class="flex flex-wrap gap-x-6">
 				<a href="/recovery" class="link inline-flex min-h-11 items-center">Zapomenuté heslo</a>
 				<button type="button" class="link min-h-11" onclick={() => session.logout()}>
 					Přihlásit jiného uživatele
 				</button>
 			</div>
+			<p class="text-muted mt-3 text-sm">
+				Klíče k trezoru jsou jen v paměti, proto se po nečinnosti nebo obnovení stránky zamkne.
+			</p>
 		{/snippet}
 	</AuthCard>
-	<p class="text-muted mx-auto mt-6 max-w-md text-center text-sm">
-		Klíče k trezoru jsou jen v paměti, proto se po nečinnosti nebo obnovení stránky zamkne.
-	</p>
 </main>

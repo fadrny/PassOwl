@@ -13,7 +13,7 @@
 
 <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
 	<div>
-		<h1 class="text-2xl font-bold">{title}</h1>
+		<h1 class="font-display text-4xl font-bold">{title}</h1>
 		{#if description}
 			<p class="text-muted mt-1 max-w-prose">{description}</p>
 		{/if}

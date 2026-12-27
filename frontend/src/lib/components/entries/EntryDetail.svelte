@@ -127,7 +127,7 @@
 	{#if phone}
 		<IconButton icon="back" label="Zpět na seznam" onclick={onClose} />
 	{/if}
-	<Tile title={entry.title} class="size-12 text-xl" />
+	<Tile title={entry.title} class="size-12 text-4xl" />
 	<div class="min-w-0 flex-1">
 		<h2 id={headingId} class="text-xl font-bold wrap-break-word">{entry.title}</h2>
 		{#if entry.kind === 'shared'}
@@ -141,7 +141,7 @@
 	<IconButton
 		icon="star"
 		filled={entry.favorite}
-		tone={entry.favorite ? 'text-moon' : 'text-muted'}
+		tone={entry.favorite ? 'star' : 'text-muted'}
 		label={entry.favorite ? 'Odebrat z oblíbených' : 'Přidat do oblíbených'}
 		onclick={toggleFavorite}
 	/>
@@ -248,7 +248,7 @@
 </p>
 <!-- V dlouhém záznamu zůstanou tlačítka na dosah -->
 <div
-	class="border-line bg-surface sticky bottom-0 flex flex-wrap items-center gap-3 border-t px-4 py-3"
+	class="border-ink bg-surface sticky bottom-0 flex flex-wrap items-center gap-3 border-t-2 px-4 py-3"
 >
 	{#if entry.kind === 'own' && secret && !problem}
 		{const credential = $derived(entry.item)}

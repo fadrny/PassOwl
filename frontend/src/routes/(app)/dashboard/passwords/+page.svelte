@@ -186,10 +186,10 @@
 					<div class="text-muted px-6 py-16 text-center">
 						<p>Vyberte heslo ze seznamu.</p>
 						<p class="mt-2 text-sm">
-							Hledání otevřete odkudkoli klávesou <kbd class="bg-sunken rounded px-1.5 py-0.5">
+							Hledání otevřete odkudkoli klávesou <kbd class="border-ink border px-1.5 py-0.5">
 								/
 							</kbd>
-							nebo <kbd class="bg-sunken rounded px-1.5 py-0.5">Ctrl K</kbd>, seznamem projdete
+							nebo <kbd class="border-ink border px-1.5 py-0.5">Ctrl K</kbd>, seznamem projdete
 							šipkami.
 						</p>
 					</div>

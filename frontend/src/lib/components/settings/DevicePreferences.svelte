@@ -16,8 +16,8 @@
 
 {#snippet choice(name: string, label: string, checked: boolean, choose: () => void)}
 	<label
-		class="flex min-h-11 flex-1 items-center gap-3 rounded-lg px-3 ring-inset {checked
-			? 'bg-accent-soft ring-accent-ink ring-2'
+		class="flex min-h-11 flex-1 items-center gap-3 px-3 ring-inset {checked
+			? 'bg-accent-soft ring-ink ring-2'
 			: 'ring-line hover:bg-sunken ring-1'}"
 	>
 		<input type="radio" class="check rounded-full!" {name} {checked} onchange={choose} />

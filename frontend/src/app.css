@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/handjet/full.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 @import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
 @plugin '@tailwindcss/forms' {
@@ -6,51 +7,56 @@
 }
 
 /*
- * Barvy se jmenují podle účelu. Komponenty nikdy nepoužívají konkrétní odstín,
- * takže světlý a tmavý vzhled jsou jen dvě sady hodnot níže.
+ * Barvy se jmenují podle účelu. Komponenty nikdy nepoužívají konkrétní odstín.
+ * Světlý vzhled je výtisk jednou barvou na papíře, tmavý je jeho negativ.
+ * Zlatá je druhá tisková barva a znamená "svítí": výběr, oblíbené, otevřené oči.
  */
 :root {
 	color-scheme: light;
-	--ground: #f6f6fb;
-	--surface: #ffffff;
-	--sunken: #eeeef6;
-	--ink: #1b1a33;
-	--muted: #5b5a76;
-	--line: #dfdfeb;
-	--field: #8786a3;
-	--accent: #4f46e5;
-	--accent-hover: #4338ca;
-	--accent-ink: #4338ca;
-	--accent-soft: #eceafe;
-	--danger: #c81e3a;
-	--danger-hover: #a3142d;
-	--danger-ink: #b01732;
-	--danger-soft: #fdebee;
-	--ok-ink: #116a3f;
-	--ok-soft: #e3f6ea;
-	--warn-ink: #7a4b00;
-	--warn-soft: #fdf2d6;
-	--moon: #d98a00;
-	--digit: #4338ca;
-	--symbol: #b01732;
-	--tile-l: 0.92;
-	--tile-ink-l: 0.4;
-	--shadow: 27 26 51;
+	--ground: #e2e5ec;
+	--surface: #f3f5f8;
+	--sunken: #d5dae6;
+	--ink: #160f4e;
+	--muted: #4a477a;
+	--line: #b3b8d0;
+	--field: #6a679b;
+	--accent: #160f4e;
+	--on-accent: #f3f5f8;
+	--accent-ink: #2c1fb0;
+	--accent-soft: #ffd24a;
+	--gold: #ffbe0b;
+	--on-gold: #160f4e;
+	--night: #160f4e;
+	--on-night: #e2e5ec;
+	--danger: #b3122e;
+	--danger-hover: #8f0d23;
+	--danger-ink: #a3142d;
+	--danger-soft: #f7d5dc;
+	--ok-ink: #0d5c3a;
+	--ok-soft: #cde8da;
+	--warn-ink: #6b4000;
+	--warn-soft: #fbe5b6;
+	--digit: #2c1fb0;
+	--symbol: #a3142d;
 }
 
 [data-theme='dark'] {
 	color-scheme: dark;
-	--ground: #131226;
-	--surface: #1c1b36;
-	--sunken: #26254a;
-	--ink: #eeedfb;
-	--muted: #b0aed0;
-	--line: #35345f;
-	--field: #7a78a6;
-	--accent: #5b52ea;
-	--accent-hover: #6d65f0;
-	--accent-ink: #b3b0ff;
-	--accent-soft: #2d2b62;
+	--ground: #0a0b22;
+	--surface: #11122f;
+	--sunken: #1e2049;
+	--ink: #dfe4f7;
+	--muted: #a4a9d1;
+	--line: #343869;
+	--field: #7d82b8;
+	--accent: #dfe4f7;
+	--on-accent: #0a0b22;
+	--accent-ink: #ffc42e;
+	--accent-soft: #2b2768;
+	--gold: #ffc42e;
+	--on-gold: #0a0b22;
+	--night: #05061a;
+	--on-night: #dfe4f7;
 	--danger: #c9294a;
 	--danger-hover: #d93d5d;
 	--danger-ink: #ff9fb0;
@@ -58,18 +64,15 @@
 	--ok-ink: #7fdca9;
 	--ok-soft: #123b31;
 	--warn-ink: #f6cd74;
-	--warn-soft: #40310f;
-	--moon: #f5b83d;
-	--digit: #b3b0ff;
+	--warn-soft: #3d2f12;
+	--digit: #ffc42e;
 	--symbol: #ff9fb0;
-	--tile-l: 0.36;
-	--tile-ink-l: 0.9;
-	--shadow: 0 0 0;
 }
 
 @theme inline {
 	--font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+	--font-display: 'Handjet Variable', ui-monospace, monospace;
 	--color-ground: var(--ground);
 	--color-surface: var(--surface);
 	--color-sunken: var(--sunken);
@@ -78,7 +81,7 @@
 	--color-line: var(--line);
 	--color-field: var(--field);
 	--color-accent: var(--accent);
-	--color-accent-hover: var(--accent-hover);
+	--color-on-accent: var(--on-accent);
 	--color-accent-ink: var(--accent-ink);
 	--color-accent-soft: var(--accent-soft);
 	--color-danger: var(--danger);
@@ -89,11 +92,12 @@
 	--color-ok-soft: var(--ok-soft);
 	--color-warn-ink: var(--warn-ink);
 	--color-warn-soft: var(--warn-soft);
-	--color-moon: var(--moon);
+	--color-gold: var(--gold);
+	--color-on-gold: var(--on-gold);
+	--color-night: var(--night);
+	--color-on-night: var(--on-night);
 	--color-digit: var(--digit);
 	--color-symbol: var(--symbol);
-	--shadow-card: 0 1px 2px rgb(var(--shadow) / 0.08), 0 1px 3px rgb(var(--shadow) / 0.06);
-	--shadow-float: 0 12px 32px rgb(var(--shadow) / 0.22);
 }
 
 @layer base {
@@ -110,6 +114,20 @@
 	:focus-visible {
 		outline: 2px solid var(--accent-ink);
 		outline-offset: 2px;
+	}
+
+	::selection {
+		background: var(--gold);
+		color: var(--on-gold);
+	}
+
+	/*
+	 * Zamřížované pozadí za oknem, jak ho kreslily počítače s jednobarevnou obrazovkou.
+	 * Jen u dialogů: vlastní pozadí mají i hlášení, a ta stránku zakrýt nesmí.
+	 */
+	dialog::backdrop {
+		--dots: var(--night);
+		background: var(--dither-25) rgb(5 6 26 / 0.5);
 	}
 
 	button:not(:disabled),
@@ -140,6 +158,10 @@
 }
 
 @media print {
+	html:has(.print-sheet) {
+		background: white;
+	}
+
 	body:has(.print-sheet) {
 		visibility: hidden;
 		background: white;
@@ -156,11 +178,81 @@
 	}
 }
 
+/* Rastr místo šedé: hustota bodů určuje tón, barvu bodů nastavuje --dots */
+*,
+::before,
+::after,
+::backdrop {
+	--dither-25: conic-gradient(var(--dots) 25%, transparent 0) 0 0 / 4px 4px;
+	--dither-50: conic-gradient(var(--dots) 25%, transparent 0 50%, var(--dots) 0 75%, transparent 0)
+		0 0 / 4px 4px;
+	--dither-75: conic-gradient(transparent 25%, var(--dots) 0) 0 0 / 4px 4px;
+}
+
 @layer components {
 	.card {
-		border-radius: 0.75rem;
+		border: 2px solid var(--ink);
 		background: var(--surface);
-		box-shadow: var(--shadow-card);
+	}
+
+	/* Rastrovaný stín okna a nabídky. Výřez nechává jen pruh vpravo a dole. */
+	.raised {
+		position: relative;
+		border: 2px solid var(--ink);
+		background: var(--surface);
+	}
+
+	.raised::after {
+		--dots: var(--ink);
+		content: '';
+		position: absolute;
+		inset: 6px -10px -10px 6px;
+		background: var(--dither-50);
+		clip-path: polygon(
+			calc(100% - 8px) 0,
+			100% 0,
+			100% 100%,
+			0 100%,
+			0 calc(100% - 8px),
+			calc(100% - 8px) calc(100% - 8px)
+		);
+		pointer-events: none;
+	}
+
+	/* Pozitiv patří na papír, negativ na noční oblohu */
+	[data-theme='dark'] .dark-hidden,
+	[data-theme='light'] .light-hidden {
+		display: none;
+	}
+
+	/* Ve světlém vzhledu leží zlatá pod inkoustem a trochu vedle, jako z levného tisku */
+	[data-theme='light'] .owl-gold {
+		z-index: -1;
+		translate: 4px -3px;
+	}
+
+	/* Světlá rytina by ve tmě oslňovala */
+	[data-theme='dark'] .glare {
+		opacity: 0.72;
+	}
+
+	.dither {
+		--dots: var(--field);
+		background: var(--dither-50);
+	}
+
+	/* Pruhy v záhlaví okna */
+	.stripes {
+		height: 14px;
+		background: repeating-linear-gradient(var(--ink) 0 2px, transparent 2px 4px);
+	}
+
+	/* Tisková deska z artwork/: obrázek určuje tvar, barvu dodá vzhled */
+	.plate {
+		position: absolute;
+		inset: 0;
+		background: currentColor;
+		mask: var(--plate) var(--at, center) / var(--fit, 100% 100%) no-repeat;
 	}
 
 	.field {
@@ -168,7 +260,6 @@
 		width: 100%;
 		min-height: 2.75rem;
 		border: 1px solid var(--field);
-		border-radius: 0.5rem;
 		background-color: var(--surface);
 		padding: 0.5rem 0.75rem;
 		color: var(--ink);
@@ -200,40 +291,81 @@
 		min-height: 2.75rem;
 		cursor: pointer;
 		border: 0;
-		border-radius: 0.5rem;
-		background: var(--accent-soft);
+		background: var(--accent);
 		padding: 0 1rem;
-		color: var(--accent-ink);
+		color: var(--on-accent);
 		font-weight: 600;
 	}
 
 	.link {
 		color: var(--accent-ink);
 		font-weight: 600;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
 	}
 
 	.link:hover {
-		text-decoration: underline;
+		text-decoration-thickness: 3px;
 	}
 
-	/* Písmeno místo ikony webu. Stahování ikon by cizí službě prozradilo, kde máte účty. */
+	/*
+	 * Písmeno místo ikony webu. Stahování ikon by cizí službě prozradilo, kde máte účty.
+	 * Záznamy se od sebe liší vzorem, jako plochy na jednobarevných počítačích.
+	 */
 	.tile {
-		background: oklch(var(--tile-l) 0.06 var(--hue));
-		color: oklch(var(--tile-ink-l) 0.12 var(--hue));
+		--dots: color-mix(in srgb, var(--night) 72%, var(--on-night));
+		background: var(--pattern) var(--night);
+		color: var(--on-night);
+		font-family: var(--font-display);
+		font-weight: 900;
+		line-height: 1;
+		text-shadow:
+			2px 0 var(--night),
+			-2px 0 var(--night),
+			0 2px var(--night),
+			0 -2px var(--night);
+	}
+
+	.star {
+		color: var(--gold);
+	}
+
+	svg.star,
+	.star > svg {
+		stroke: var(--ink);
 	}
 
 	.check {
 		width: 1.25rem;
 		height: 1.25rem;
 		flex-shrink: 0;
-		border: 1px solid var(--field);
-		border-radius: 0.25rem;
+		border: 2px solid var(--ink);
 		background-color: var(--surface);
-		color: var(--accent);
+		color: var(--ink);
 	}
 
 	.check:checked {
-		border-color: var(--accent);
-		background-color: var(--accent);
+		border-color: var(--ink);
+		background: var(--ink);
+		box-shadow: inset 0 0 0 3px var(--surface);
+	}
+
+	.check:checked:focus {
+		border-color: var(--ink);
+	}
+}
+
+/* Sova otevře oči: zlatá se dotiskne jako druhá barva */
+.wake {
+	animation: wake 0.5s steps(6) 0.35s backwards;
+}
+
+@keyframes wake {
+	from {
+		clip-path: inset(42% 0 58%);
+	}
+	to {
+		clip-path: inset(0);
 	}
 }

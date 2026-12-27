@@ -4,7 +4,7 @@
 
 	let { onChoose = () => {} }: { onChoose?: () => void } = $props();
 
-	const item = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left hover:bg-sunken';
+	const item = 'flex min-h-11 w-full items-center gap-3 px-3 text-left hover:bg-sunken';
 </script>
 
 <!-- Stejné volby má nabídka u jména na počítači i okno Více na telefonu -->

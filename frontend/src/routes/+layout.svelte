@@ -17,7 +17,7 @@
 	</div>
 
 	<footer
-		class="border-line bg-surface text-muted mt-auto border-t text-sm {inApp
+		class="border-ink bg-surface text-muted mt-auto border-t-2 text-sm {inApp
 			? 'max-md:hidden'
 			: ''}"
 	>

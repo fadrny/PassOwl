@@ -13,7 +13,7 @@
 		document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 		document
 			.querySelector('meta[name=theme-color]')
-			?.setAttribute('content', dark ? '#1c1b36' : '#ffffff');
+			?.setAttribute('content', dark ? '#11122f' : '#f3f5f8');
 	};
 	apply();
 	media.addEventListener('change', apply);

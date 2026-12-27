@@ -22,7 +22,7 @@
 	</Button>
 
 	{#if open}
-		<div class="bg-sunken mt-3 space-y-3 rounded-lg p-3 text-sm">
+		<div class="bg-sunken mt-3 space-y-3 p-3 text-sm">
 			<div class="flex gap-5">
 				<label class="flex min-h-9 items-center gap-2">
 					<input

@@ -10,10 +10,10 @@
 
 <!-- Iniciála se kreslí lokálně, aby se uživatelské jméno neposílalo třetí straně -->
 {#if url}
-	<img src={url} alt="" class="rounded-full object-cover {className}" />
+	<img src={url} alt="" class="object-cover {className}" />
 {:else}
 	<span
-		class="bg-accent flex shrink-0 items-center justify-center rounded-full font-semibold text-white {className}"
+		class="bg-accent text-on-accent flex shrink-0 items-center justify-center font-semibold {className}"
 		aria-hidden="true"
 	>
 		{username.charAt(0).toUpperCase()}

@@ -19,15 +19,15 @@
 		{const active = $derived(filter.value === value)}
 		<button
 			type="button"
-			class="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors pointer-coarse:min-h-11 {active
-				? 'bg-accent text-white'
-				: 'bg-surface text-ink ring-line hover:bg-sunken ring-1 ring-inset'}"
+			class="border-ink inline-flex min-h-9 shrink-0 items-center gap-2 border-2 px-3.5 text-sm font-semibold transition-colors pointer-coarse:min-h-11 {active
+				? 'bg-accent text-on-accent'
+				: 'bg-surface text-ink hover:bg-gold hover:text-on-gold'}"
 			aria-pressed={active}
 			onclick={() => onChange(filter.value)}
 		>
 			{#if filter.color}
 				<span
-					class="size-2.5 rounded-full {active ? 'ring-2 ring-white' : ''}"
+					class="size-2.5 {active ? 'ring-on-accent ring-2' : ''}"
 					style="background-color: {filter.color}"
 				></span>
 			{/if}

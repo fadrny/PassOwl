@@ -34,10 +34,12 @@
 	}: Props = $props();
 
 	const variants = {
-		primary: 'bg-accent text-white hover:bg-accent-hover',
-		secondary: 'bg-surface text-ink ring-1 ring-inset ring-line hover:bg-sunken',
-		danger: 'bg-danger text-white hover:bg-danger-hover',
-		ghost: 'text-ink hover:bg-sunken'
+		primary:
+			'border-ink bg-accent text-on-accent hover:not-disabled:bg-gold hover:not-disabled:text-on-gold',
+		secondary:
+			'border-ink bg-surface text-ink hover:not-disabled:bg-gold hover:not-disabled:text-on-gold',
+		danger: 'border-danger bg-danger text-white hover:not-disabled:bg-danger-hover',
+		ghost: 'border-transparent text-ink hover:bg-sunken'
 	};
 	const sizes = {
 		sm: 'min-h-9 pointer-coarse:min-h-11 px-3 text-sm',
@@ -45,7 +47,7 @@
 		lg: 'min-h-12 px-5 text-base'
 	};
 	const classes = $derived(
-		`inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${variants[variant]} ${sizes[size]} ${full ? 'w-full' : ''}`
+		`inline-flex items-center justify-center gap-2 border-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${variants[variant]} ${sizes[size]} ${full ? 'w-full' : ''}`
 	);
 </script>
 

@@ -33,7 +33,7 @@
 <!-- Klávesnice zavírá dialog přes událost cancel. Na telefonu okno vyjíždí ode dna. -->
 <dialog
 	{@attach showModal}
-	class="text-ink mt-auto w-full max-w-none overflow-visible bg-transparent backdrop:bg-[#0b0a1c]/50 max-sm:mb-0 sm:m-auto sm:p-4 {sizes[
+	class="text-ink mt-auto w-full max-w-none overflow-visible bg-transparent max-sm:mb-0 sm:m-auto sm:p-4 {sizes[
 		size
 	]}"
 	aria-labelledby={titleId}
@@ -45,17 +45,18 @@
 	onclick={handleClick}
 >
 	<div
-		class="bg-surface shadow-float ring-line flex max-h-[92dvh] flex-col rounded-t-2xl ring-1 sm:max-h-[86dvh] sm:rounded-2xl"
+		class="raised flex max-h-[92dvh] flex-col max-sm:border-x-0 max-sm:border-b-0 max-sm:after:hidden sm:max-h-[86dvh]"
 	>
-		<div class="border-line flex items-center justify-between gap-3 border-b py-2 pr-2 pl-5">
-			<h2 id={titleId} class="text-lg font-bold">{title}</h2>
+		<div class="border-ink flex items-center gap-3 border-b-2 py-1 pr-1 pl-5">
+			<h2 id={titleId} class="font-display text-2xl font-bold">{title}</h2>
+			<span class="stripes min-w-4 flex-1" aria-hidden="true"></span>
 			<IconButton icon="close" label="Zavřít" onclick={onClose} />
 		</div>
 		<div class="overflow-y-auto overscroll-contain px-5 py-4">
 			{@render children()}
 		</div>
 		{#if footer}
-			<div class="border-line border-t px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+			<div class="border-ink border-t-2 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 				{@render footer()}
 			</div>
 		{/if}

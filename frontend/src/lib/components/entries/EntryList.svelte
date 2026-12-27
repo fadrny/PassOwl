@@ -60,7 +60,7 @@
 			>
 				{#if broken}
 					<span
-						class="bg-danger-soft text-danger-ink flex size-10 shrink-0 items-center justify-center rounded-lg"
+						class="bg-danger-soft text-danger-ink flex size-10 shrink-0 items-center justify-center"
 					>
 						<Icon name="warning" />
 					</span>
@@ -71,7 +71,7 @@
 					<span class="flex items-center gap-1.5">
 						<span class="truncate font-semibold">{entry.title}</span>
 						{#if entry.favorite}
-							<Icon name="star" filled class="text-moon size-3.5" />
+							<Icon name="star" filled class="star size-4" />
 							<span class="sr-only">(oblíbené)</span>
 						{/if}
 					</span>
