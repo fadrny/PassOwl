@@ -3,6 +3,7 @@
 	import {
 		LOCK_OPTIONS,
 		type LockMinutes,
+		type Motion,
 		type Theme,
 		preferences
 	} from '#lib/preferences.svelte.ts';
@@ -11,6 +12,11 @@
 		{ value: 'system', label: 'Podle zařízení' },
 		{ value: 'light', label: 'Světlý' },
 		{ value: 'dark', label: 'Tmavý' }
+	];
+	const MOTIONS: { value: Motion; label: string }[] = [
+		{ value: 'system', label: 'Podle zařízení' },
+		{ value: 'on', label: 'Zapnutý' },
+		{ value: 'off', label: 'Vypnutý' }
 	];
 </script>
 
@@ -30,6 +36,19 @@
 		{#each THEMES as { value, label } (value)}
 			{@render choice('theme', label, preferences.theme === value, () =>
 				preferences.setTheme(value)
+			)}
+		{/each}
+	</div>
+</SettingsCard>
+
+<SettingsCard
+	title="Pohyb obrazů"
+	description="Zařízení si může vyžádat klid, ve Windows vypnutými efekty animací. Tady to jde pro PassOwl změnit. Platí jen pro tento prohlížeč."
+>
+	<div class="flex flex-col gap-2 sm:flex-row" role="radiogroup" aria-label="Pohyb obrazů">
+		{#each MOTIONS as { value, label } (value)}
+			{@render choice('motion', label, preferences.motion === value, () =>
+				preferences.setMotion(value)
 			)}
 		{/each}
 	</div>

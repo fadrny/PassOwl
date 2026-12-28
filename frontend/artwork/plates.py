@@ -1,4 +1,4 @@
-"""Print plates for the visual identity: scans and generated originals in, 1-bit artwork out.
+"""Print plates for the visual identity: scans and our own originals in, 1-bit artwork out.
 
     python -m venv .venv && .venv/Scripts/pip install pillow numpy
     python plates.py            # everything, or name the parts: python plates.py argus objects
@@ -7,7 +7,7 @@ Every plate is a transparent PNG with a single opaque colour. The app uses it as
 ink comes from the theme. Moving pictures are small grey videos (they need ffmpeg), which the browser
 turns into dots itself, with the same rules as here: src/lib/living.ts.
 
-Museum scans are downloaded to ./scans, which Git ignores. Generated originals are in ./originals.
+Museum scans are downloaded to ./scans, which Git ignores. Our own originals are in ./originals.
 """
 
 import subprocess
@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFilter
 HERE = Path(__file__).parent
 SCANS = HERE / "scans"
 ORIGINALS = HERE / "originals"
-OUT = HERE.parent / "static" / "print"
+OUT = HERE.parent / "src" / "print"
 
 # All of them are CC0. Titles and museums are listed in README.md.
 SOURCES = {
@@ -188,7 +188,7 @@ FPS = 12
 
 
 def footage(name: str, box, width: int) -> np.ndarray:
-    """Frames of a generated scene as greys from 0 to 1. The box is a part of the 828 x 1108 frame."""
+    """Frames of a scene as greys from 0 to 1. The box is a part of the 828 x 1108 frame."""
     x0, y0, x1, y1 = box
     height = round((y1 - y0) * width / (x1 - x0) / 2) * 2
     cut = f"scale=828:1108,crop={x1 - x0}:{y1 - y0}:{x0}:{y0},scale={width}:{height}:flags=lanczos"

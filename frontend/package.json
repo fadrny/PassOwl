@@ -52,7 +52,6 @@
 		"vitest": "^5.1.2"
 	},
 	"dependencies": {
-		"cloudinary": "^2.6.1",
 		"qr": "^0.7.2"
 	},
 	"engines": {

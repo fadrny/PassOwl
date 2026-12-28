@@ -12,7 +12,8 @@
 
 	let { primary = false, onUse }: Props = $props();
 
-	let supported = $state(false);
+	// Umí to skoro každý prohlížeč. Tlačítko je proto na stránce hned a formulář pod rukou neuskočí.
+	let supported = $state(true);
 	let busy = $state(false);
 	let error = $state('');
 

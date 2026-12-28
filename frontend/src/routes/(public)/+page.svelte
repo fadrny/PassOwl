@@ -1,21 +1,23 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Icon from '#lib/components/ui/Icon.svelte';
 	import MotionToggle from '#lib/components/ui/MotionToggle.svelte';
 	import Plate from '#lib/components/ui/Plate.svelte';
 	import type { IconName } from '#lib/components/ui/icons.ts';
-	import { SKIES, hang, preload } from '#lib/gallery.ts';
-	import { preferences } from '#lib/preferences.svelte.ts';
+	import { hang, prepare, visit } from '#lib/gallery.ts';
 
-	let sky = $state('');
-	let turn = $state(0);
+	const sky = visit.arriving && page.data.picture ? page.data.picture : hang('sky');
+	const turn = page.data.turn ?? 0;
 
-	onMount(async () => {
-		const { name } = hang('sky', SKIES);
-		await preload(name);
-		turn = Math.floor(Math.random() * 360);
-		sky = name;
+	// Odtud se chodí ke dveřím, tak ať u nich stráž už stojí
+	onMount(() => {
+		const timer = setTimeout(() => {
+			prepare('guardian');
+			prepare('host');
+		}, 1000);
+		return () => clearTimeout(timer);
 	});
 
 	const FEATURES: { icon: IconName; title: string; text: string }[] = [
@@ -46,22 +48,19 @@
 >
 	<!-- Mince s Athéninou sovou místo Měsíce, za ní se otáčí jižní nebo severní půlka Dürerovy oblohy -->
 	<div
-		class={[
-			'relative isolate mx-auto aspect-square w-full max-w-md max-lg:-mb-6 lg:order-2 lg:-mr-24 lg:w-[calc(100%+6rem)] lg:max-w-none',
-			{ motionless: !preferences.motion }
-		]}
+		class="relative isolate mx-auto aspect-square w-full max-w-md max-lg:-mb-6 lg:order-2 lg:-mr-24 lg:w-[calc(100%+6rem)] lg:max-w-none"
 	>
-		{#if sky}
-			<div class="rising absolute inset-0">
-				<div class="turning absolute inset-0" style="--from: {turn}deg"><Plate name={sky} /></div>
-			</div>
-		{/if}
+		<div class="rising absolute inset-0">
+			<div class="turning absolute inset-0" style="--from: {turn}deg"><Plate name={sky} /></div>
+		</div>
 		<Plate name="owl-paper" class="text-ground" />
 		<Plate name="owl" class="dark-hidden z-1" />
 		<Plate name="owl-night" class="light-hidden z-1" />
 		<Plate name="owl-gold" class="owl-gold text-gold" />
 		<Plate name="owl-eyes" class="owl-gold owl-eyes text-gold" />
-		<MotionToggle class="absolute! right-[14%] bottom-[14%] z-3 max-lg:right-0 max-lg:bottom-6" />
+		<MotionToggle
+			class="bg-ground still:px-2 absolute! right-[14%] bottom-[14%] z-3 max-lg:right-0 max-lg:bottom-6"
+		/>
 	</div>
 
 	<div class="relative pb-10 lg:py-16">

@@ -1,15 +1,25 @@
-// Vercel přijme tělo požadavku nejvýše 4,5 MB
-export const MAX_AVATAR_BYTES = 4 * 1024 * 1024;
-export const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+import { AppError } from './errors.ts';
 
-const startsWith = (bytes: Uint8Array, signature: number[], offset = 0) =>
-	signature.every((byte, index) => bytes[offset + index] === byte);
+const SIDE = 256;
 
-/** Pozná formát podle obsahu, typ uvedený prohlížečem lze podvrhnout. */
-export function isAllowedImage(bytes: Uint8Array): boolean {
-	const png = startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-	const jpeg = startsWith(bytes, [0xff, 0xd8, 0xff]);
-	const webp =
-		startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8);
-	return png || jpeg || webp;
+/**
+ * Vyřízne střed obrázku a zmenší ho. Překreslením zmizí i údaje, které fotky nosí s sebou, například
+ * místo pořízení. Vrací adresu data:, blob: by neprošla bezpečnostní politikou.
+ */
+export async function shrinkImage(file: File): Promise<string> {
+	const image = await createImageBitmap(file).catch(() => {
+		throw new AppError('Tento soubor prohlížeč jako obrázek neotevře. Zkuste PNG nebo JPEG.');
+	});
+	const canvas = document.createElement('canvas');
+	canvas.width = canvas.height = SIDE;
+	const context = canvas.getContext('2d')!;
+	context.imageSmoothingQuality = 'high';
+	// JPEG neumí průhlednost, bez podkladu by byla černá
+	context.fillStyle = 'white';
+	context.fillRect(0, 0, SIDE, SIDE);
+	const side = Math.min(image.width, image.height);
+	const [left, top] = [(image.width - side) / 2, (image.height - side) / 2];
+	context.drawImage(image, left, top, side, side, 0, 0, SIDE, SIDE);
+	image.close();
+	return canvas.toDataURL('image/jpeg', 0.85);
 }

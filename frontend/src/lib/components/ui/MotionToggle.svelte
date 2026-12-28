@@ -5,13 +5,21 @@
 	let { class: className = '' }: { class?: string } = $props();
 </script>
 
-<!-- Komu pohyb vadí, ten ho má jedním kliknutím zastavený. S omezeným pohybem v systému se nic nehýbe. -->
+<!--
+	S omezeným pohybem v systému obraz stojí, ale rozhýbat jde vždycky. Volba se pamatuje.
+	Podobu vybírá CSS podle static/theme.js, protože server neví, jestli se obraz bude hýbat.
+-->
 <button
 	type="button"
-	class="grid size-8 shrink-0 place-items-center motion-reduce:hidden pointer-coarse:size-11 {className}"
-	aria-label={preferences.motion ? 'Zastavit pohyb obrazu' : 'Rozhýbat obraz'}
-	title={preferences.motion ? 'Zastavit pohyb obrazu' : 'Rozhýbat obraz'}
-	onclick={() => preferences.setMotion(!preferences.motion)}
+	class="flex h-8 min-w-8 shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:min-w-11 {className}"
+	onclick={() => preferences.setMotion(preferences.moving ? 'off' : 'on')}
 >
-	<Icon name={preferences.motion ? 'pause' : 'play'} class="size-4" />
+	<span class="still:hidden">
+		<Icon name="pause" class="size-4" />
+		<span class="sr-only">Zastavit pohyb obrazu</span>
+	</span>
+	<span class="still:flex hidden items-center gap-2 text-sm font-semibold">
+		<Icon name="play" class="size-4" />
+		Rozhýbat obraz
+	</span>
 </button>

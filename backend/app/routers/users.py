@@ -1,28 +1,12 @@
-import re
-
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from .. import audit, auth, database, schemas, throttle, two_factor
-from ..config import get_settings
 from ..database import User
 from .auth import find_user
 
 router = APIRouter(prefix="/users", tags=["users"])
-
-
-def check_avatar_url(user_id: int, url: str) -> None:
-    """Accept only the file our own upload endpoint creates for this user."""
-    cloud = get_settings().cloudinary_cloud_name
-    if not cloud:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Avatars are not configured")
-    pattern = (
-        rf"https://res\.cloudinary\.com/{re.escape(cloud)}/image/upload/"
-        rf"(v\d+/)?passowl/avatars/avatar_{user_id}\.webp"
-    )
-    if not re.fullmatch(pattern, url):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid avatar URL")
 
 
 @router.get("/me", response_model=schemas.Account)
@@ -79,17 +63,30 @@ def delete_account(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.put("/me/avatar", response_model=schemas.Account)
+@router.get("/me/avatar", response_model=schemas.Avatar)
+def get_avatar(user: User = Depends(auth.get_current_user)):
+    return schemas.Avatar(avatar=user.avatar)
+
+
+def store_avatar(db: Session, user: User, avatar: str | None) -> Response:
+    user.avatar = avatar
+    audit.record(db, user.id, "AVATAR_UPDATED", "user", user.id)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/me/avatar", status_code=status.HTTP_204_NO_CONTENT)
 def update_avatar(
     data: schemas.AvatarUpdate,
     user: User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ):
-    check_avatar_url(user.id, data.avatar_url)
-    user.avatar_url = data.avatar_url
-    audit.record(db, user.id, "AVATAR_UPDATED", "user", user.id)
-    db.commit()
-    return user
+    return store_avatar(db, user, data.avatar)
+
+
+@router.delete("/me/avatar", status_code=status.HTTP_204_NO_CONTENT)
+def delete_avatar(user: User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
+    return store_avatar(db, user, None)
 
 
 @router.get("/me/contacts", response_model=schemas.Contacts)

@@ -1,4 +1,5 @@
 export type Theme = 'system' | 'light' | 'dark';
+export type Motion = 'system' | 'on' | 'off';
 export const LOCK_OPTIONS = [5, 15, 30, 60] as const;
 export type LockMinutes = (typeof LOCK_OPTIONS)[number];
 
@@ -27,17 +28,19 @@ function write(key: string, value: string | null) {
 class Preferences {
 	theme = $state<Theme>('system');
 	lockMinutes = $state<LockMinutes>(15);
-	/** Pohyblivé obrazy. Kdo má v systému omezený pohyb, je nevidí nikdy. */
-	motion = $state(true);
+	motion = $state<Motion>('system');
+	/** Jestli se teď obrazy hýbou. Podle zařízení, dokud si člověk nevybere sám. */
+	moving = $state(true);
 
 	constructor() {
 		const theme = read(THEME_KEY);
 		if (theme === 'light' || theme === 'dark') this.theme = theme;
 		this.lockMinutes = LOCK_OPTIONS.find((value) => String(value) === read(LOCK_KEY)) ?? 15;
-		const saving =
-			typeof navigator !== 'undefined' &&
-			(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-		this.motion = read(MOTION_KEY) === null ? !saving : read(MOTION_KEY) === 'on';
+		const motion = read(MOTION_KEY);
+		if (motion === 'on' || motion === 'off') this.motion = motion;
+		if (typeof matchMedia === 'undefined') return;
+		this.#readMoving();
+		matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', this.#readMoving);
 	}
 
 	setTheme(theme: Theme) {
@@ -52,10 +55,17 @@ class Preferences {
 		write(LOCK_KEY, String(minutes));
 	}
 
-	setMotion(motion: boolean) {
+	setMotion(motion: Motion) {
 		this.motion = motion;
-		write(MOTION_KEY, motion ? 'on' : 'off');
+		write(MOTION_KEY, motion === 'system' ? null : motion);
+		window.dispatchEvent(new Event('passowl:motion'));
+		this.#readMoving();
 	}
+
+	/** Rozhoduje static/theme.js, který běží dřív a řídí podle toho i animace v CSS. */
+	#readMoving = () => {
+		this.moving = document.documentElement.dataset.motion !== 'still';
+	};
 }
 
 export const preferences = new Preferences();

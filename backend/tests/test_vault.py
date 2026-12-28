@@ -50,7 +50,8 @@ def test_other_users_items_look_missing(alice, bob, kind):
 
 
 ENDPOINTS = [
-    ("GET", "/users/me"), ("PUT", "/users/me/avatar"), ("GET", "/users/me/contacts"),
+    ("GET", "/users/me"), ("GET", "/users/me/avatar"), ("PUT", "/users/me/avatar"),
+    ("DELETE", "/users/me/avatar"), ("GET", "/users/me/contacts"),
     ("PUT", "/users/me/contacts"), ("GET", "/users/lookup"),
     ("PUT", "/users/me/password"), ("POST", "/users/me/delete"), ("POST", "/credentials/import"),
     ("GET", "/users/me/passkeys"), ("POST", "/users/me/passkeys"), ("POST", "/users/me/passkeys/options"),

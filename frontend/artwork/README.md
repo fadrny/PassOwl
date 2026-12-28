@@ -1,6 +1,6 @@
 # Artwork
 
-The visual identity prints old engravings and classical sculpture in one ink, plus gold as a second plate. `plates.py` turns the originals into the files in `static/print`.
+The visual identity prints old engravings and classical sculpture in one ink, plus gold as a second plate. `plates.py` turns the originals into the files in `src/print`.
 
 ## Museum pieces
 
@@ -13,9 +13,9 @@ The visual identity prints old engravings and classical sculpture in one ink, pl
 
 Both museums release these images under CC0, so they can be used and changed without permission.
 
-## Generated pieces
+## Made for PassOwl
 
-These do not exist in any museum. They were made in Adobe Firefly in December 2026 (pictures with its Gemini Nano Banana 2.1 model, scenes with Kling 4.0 Flash), and the app says so in their captions. Smaller copies of the originals are in `originals`.
+Design elements that exist only here, not in any museum. Smaller copies of the originals are in `originals`.
 
 | Plate                                      | Used for                                             |
 | ------------------------------------------ | ---------------------------------------------------- |
@@ -27,7 +27,7 @@ These do not exist in any museum. They were made in Adobe Firefly in December 20
 
 A plate holds only the shape. It is used as a CSS mask and the ink comes from the theme (`Plate.svelte`), which is why the light theme can print dark on paper and the dark theme light on a night sky. The headings use [Handjet](https://github.com/googlefonts/handjet), whose letters are built from dots (OFL).
 
-The guards at the door also move. Each has a small grey video, and the browser turns every frame into dots itself (`src/lib/living.ts`), so even moving pictures are printed in the ink of the theme. Medusa's snakes and the wind around Athena are the museum scans, bent a little by `plates.py`. Nothing moves for people who ask their system for less motion, and anyone can stop it with one button. `src/lib/gallery.ts` picks the picture and never the same one twice in a row.
+The guards at the door also move. Each has a small grey video, and the browser turns every frame into dots itself (`src/lib/living.ts`), so even moving pictures are printed in the ink of the theme. Medusa's snakes and the wind around Athena are the museum scans, bent a little by `plates.py`. The pictures stand still for people who ask their system for less motion, until they press the play button. Anyone can stop them the same way, and the choice is remembered. `src/lib/gallery.ts` picks the picture and never the same one twice in a row.
 
 ```bash
 python -m venv .venv

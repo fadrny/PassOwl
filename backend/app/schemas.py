@@ -57,6 +57,8 @@ MetaEnvelope = _envelope(64_000)
 SecretEnvelope = _envelope(400_000)
 NoteEnvelope = _envelope(1_500_000)
 ContactsEnvelope = _envelope(500_000)
+# The browser shrinks the picture first, so this leaves plenty of room
+AvatarEnvelope = _envelope(200_000)
 Version = Annotated[int, Field(ge=1)]
 CategoryIds = Annotated[list[UUID], Field(max_length=50)]
 
@@ -156,7 +158,6 @@ class Role(FromRow):
 class User(FromRow):
     id: int
     username: str
-    avatar_url: str | None = None
     created_at: datetime
     roles: list[Role] = []
 
@@ -251,7 +252,11 @@ class Activity(FromRow):
 
 
 class AvatarUpdate(BaseModel):
-    avatar_url: Annotated[str, Field(max_length=512)]
+    avatar: AvatarEnvelope
+
+
+class Avatar(BaseModel):
+    avatar: str | None
 
 
 class ContactsUpdate(BaseModel):

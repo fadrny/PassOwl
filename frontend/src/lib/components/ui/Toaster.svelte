@@ -2,14 +2,22 @@
 	import Button from './Button.svelte';
 	import Callout from './Callout.svelte';
 	import Icon from './Icon.svelte';
+	import ServerStatus from './ServerStatus.svelte';
+	import { page } from '$app/state';
+	import { backend } from '#lib/backend.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { type Toast, toasts } from '#lib/toast.svelte.ts';
 
 	const locking = $derived(session.secondsToLock > 0);
+	// Na úvodní stránce se server budí potichu, nic se tam po něm nechce
+	const waiting = $derived(backend.status !== 'ready' && page.url.pathname !== '/');
+
+	// U dveří leží hlášení na obraze, aby nezakrylo formulář. V trezoru je dole na telefonu nabídka.
+	const atDoor = $derived(session.status !== 'unlocked' && page.url.pathname !== '/');
 
 	/** Otevřené dialogy leží v nejvyšší vrstvě. Nové zobrazení dostane hlášení nad ně. */
 	function raise(element: HTMLElement) {
-		if (!toasts.items.length && !locking) return;
+		if (!toasts.items.length && !locking && !waiting) return;
 		element.showPopover();
 		return () => element.hidePopover();
 	}
@@ -28,8 +36,13 @@
 	{@attach raise}
 	popover="manual"
 	aria-live="polite"
-	class="fixed inset-x-0 top-auto bottom-20 m-auto w-full max-w-md overflow-visible border-0 bg-transparent px-4 md:bottom-6"
+	class="text-ink fixed inset-x-0 top-auto m-auto w-full max-w-md overflow-visible border-0 bg-transparent px-4 {atDoor
+		? 'bottom-4 lg:bottom-12 lg:ml-0'
+		: 'bottom-20 md:bottom-6'}"
 >
+	{#if waiting}
+		<ServerStatus />
+	{/if}
 	{#if locking}
 		<div class="raised">
 			<Callout kind="warning" role="alert">

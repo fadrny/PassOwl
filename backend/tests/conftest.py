@@ -15,7 +15,6 @@ if "test" not in TEST_DATABASE_URL.rsplit("/", 1)[-1]:
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["SECRET_KEY"] = secrets.token_urlsafe(48)
 os.environ["ALLOWED_ORIGINS"] = "https://app.example"
-os.environ["CLOUDINARY_CLOUD_NAME"] = "demo"
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

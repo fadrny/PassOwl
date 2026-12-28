@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { printUrl } from '#lib/prints.ts';
+
 	interface Props {
-		/** Soubor ve static/print bez přípony. */
+		/** Soubor v src/print bez přípony. */
 		name: string;
 		/** Velikost a umístění jako u mask-size a mask-position. */
 		fit?: string;
@@ -13,6 +15,6 @@
 
 <span
 	class="plate {className}"
-	style="--plate: url(/print/{name}.png); --fit: {fit}; --at: {at}"
+	style="--plate: url({printUrl(`${name}.png`)}); --fit: {fit}; --at: {at}"
 	aria-hidden="true"
 ></span>

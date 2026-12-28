@@ -18,6 +18,7 @@ the browser, so the server stores data it cannot read. Student project for KPTW2
 - Light and dark mode, computer and phone layout, full keyboard control
 - Its own look: old engravings and sculpture printed in one ink, some of them alive and a different one on every visit, see [`frontend/artwork`](frontend/artwork/README.md)
 - Automatic lock when idle, 15 minutes by default
+- Works with a free server that falls asleep: the app wakes it up, waits and says so
 - Encrypted backups, CSV export, import from Bitwarden, 1Password, LastPass, KeePassXC and browsers
 - Change of the master password, sign-out on all devices, account deletion
 
@@ -68,13 +69,11 @@ More in [backend/README.md](backend/README.md) and [frontend/README.md](frontend
 | Backend  | `DATABASE_URL`             | PostgreSQL connection string                                                                                                                                      |
 | Backend  | `SECRET_KEY`               | At least 32 random bytes. The API refuses to start with an example value. Changing it ends all sessions, and users with two-factor login need their recovery code |
 | Backend  | `ALLOWED_ORIGINS`          | Address of the frontend, for example `https://passowl.example`                                                                                                    |
-| Backend  | `CLOUDINARY_CLOUD_NAME`    | Only for avatars                                                                                                                                                  |
 | Backend  | `AUDIT_LOG_RETENTION_DAYS` | Optional, 90 by default                                                                                                                                           |
 | Backend  | `REGISTRATIONS_PER_HOUR`   | Optional, new accounts per hour from one address, 10 by default                                                                                                   |
 | Backend  | `LOGINS_PER_QUARTER_HOUR`  | Optional, login attempts per 15 minutes from one address, 60 by default                                                                                           |
 | Backend  | `PASSKEY_RP_ID`            | Optional, the address passkeys belong to, by default the host of the first allowed origin. Changing it makes all passkeys useless                                 |
 | Frontend | `PUBLIC_API_URL`           | Address of the API, needed at build time too                                                                                                                      |
-| Frontend | `SECRET_CLOUDINARY_*`      | Only for avatars                                                                                                                                                  |
 
 Run `alembic upgrade head` before starting a new version of the backend. Deploy the backend and
 the frontend together when the API changes.

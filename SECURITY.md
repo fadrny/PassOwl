@@ -47,11 +47,11 @@ master password + random salt
 
 ## What the server can see
 
-Usernames, avatars, who shares with whom, the number and approximate size of records, which
+Usernames, whether you have a profile picture, who shares with whom, the number and approximate size of records, which
 passwords are in the same category, what is in the trash, times of changes, names of trusted devices
 (such as "Edge, Windows") and passkeys, the secret for two-factor login, IP addresses in the hosting provider's logs,
-and an audit log of actions without their content (kept for 90 days). Avatars are public images on
-Cloudinary.
+and an audit log of actions without their content (kept for 90 days). Profile pictures are
+shrunk in the browser, which also removes the place a photo was taken, and encrypted like the rest.
 
 ## What this does not protect against
 

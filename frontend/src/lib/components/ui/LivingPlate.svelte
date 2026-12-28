@@ -2,6 +2,7 @@
 	import Plate from './Plate.svelte';
 	import type { Artwork } from '#lib/gallery.ts';
 	import { bringToLife } from '#lib/living.ts';
+	import { printUrl } from '#lib/prints.ts';
 	import { preferences } from '#lib/preferences.svelte.ts';
 
 	let { art }: { art: Artwork } = $props();
@@ -22,12 +23,10 @@
 	);
 
 	$effect(() => {
-		if (!canvas || !preferences.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-			return;
-		}
+		if (!canvas || !preferences.moving) return;
 		const stop = bringToLife(canvas, {
 			...art,
-			source: `/print/${art.name}.mp4`,
+			source: printUrl(`${art.name}.mp4`),
 			onStart: () => (alive = true)
 		});
 		return () => {

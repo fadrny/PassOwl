@@ -9,6 +9,7 @@ import {
 	login,
 	openEntry,
 	openSettings,
+	recordRequests,
 	register,
 	reveal,
 	row,
@@ -191,4 +192,40 @@ test('contacts are verified and a changed key has to be accepted', async ({ brow
 	await login(pageG, gustav);
 	await openPage(pageG, 'Hesla');
 	await expect(row(pageG, 'Wi-Fi')).toContainText(frida);
+});
+
+test('profile picture is shrunk, encrypted and only for its owner', async ({ page }) => {
+	const user = `obraz-${run}`;
+	await register(page, user);
+	await login(page, user);
+	const sent = recordRequests(page);
+	await openSettings(page, 'Účet');
+	const settings = card(page, 'Profilový obrázek');
+	const own = page.getByRole('banner').locator('img');
+
+	await settings.getByLabel('Vyberte obrázek').setInputFiles({
+		name: 'broken.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from('not a picture')
+	});
+	await expect(page.getByText('prohlížeč jako obrázek neotevře')).toBeVisible();
+
+	await settings.getByLabel('Vyberte obrázek').setInputFiles('static/icon-192.png');
+	await expect(settings.locator('img')).toBeVisible();
+	await settings.getByRole('button', { name: 'Uložit obrázek' }).click();
+	await expect(settings.getByText('Profilový obrázek je změněný.')).toBeVisible();
+	await expect(own.first()).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+	const picture = (await own.first().getAttribute('src'))!;
+	expect(sent.some((text) => text.includes('"avatar":"v2.'))).toBe(true);
+	expect(sent.join()).not.toContain(picture.slice(30, 90));
+
+	await page.reload();
+	await unlock(page);
+	await expect(own.first()).toHaveAttribute('src', picture);
+	await settings.getByRole('button', { name: 'Odebrat obrázek' }).click();
+	await expect(page.getByText('Profilový obrázek je odebraný.')).toBeVisible();
+	await page.reload();
+	await unlock(page);
+	await expect(settings).toBeVisible();
+	await expect(own).toHaveCount(0);
 });

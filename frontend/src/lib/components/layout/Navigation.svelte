@@ -66,7 +66,7 @@
 				>
 					<span class="sr-only">Nabídka účtu</span>
 					{session.username}
-					<Avatar username={session.username} url={session.user?.avatar_url} />
+					<Avatar username={session.username} url={session.avatar} />
 				</button>
 				{#if menuOpen}
 					<div class="raised absolute! right-0 z-30 mt-1 w-60 p-1.5">

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { type Snippet, onMount } from 'svelte';
+	import { page } from '$app/state';
 	import LivingPlate from '../ui/LivingPlate.svelte';
 	import MotionToggle from '../ui/MotionToggle.svelte';
 	import Owl from '../ui/Owl.svelte';
-	import { type Artwork, GUARDIANS, HOSTS, hang, preload } from '#lib/gallery.ts';
+	import { GUARDIANS, HOSTS, hang, prepare, visit } from '#lib/gallery.ts';
 
 	interface Props {
 		title: string;
@@ -16,13 +17,18 @@
 
 	let { title, guard = 'guardian', asleep = false, children, footer }: Props = $props();
 
-	let art = $state.raw<Artwork | null>(null);
+	// Kdo u dveří stojí, ten u nich zůstane, dokud stránka neodejde
+	// svelte-ignore state_referenced_locally
+	const name = visit.arriving && page.data.picture ? page.data.picture : hang(guard);
+	const art = [...GUARDIANS, ...HOSTS].find((artwork) => artwork.name === name) ?? GUARDIANS[0];
 
-	onMount(async () => {
-		// Vybírá až prohlížeč, protože server neví, kdo tu visel minule. Do té doby je tu noc.
-		const next = hang(guard, guard === 'host' ? HOSTS : GUARDIANS);
-		await preload(next.name, `${next.name}-gold`);
-		art = next;
+	// Další stráž se připraví, dokud je klid
+	onMount(() => {
+		const timer = setTimeout(() => {
+			prepare('guardian');
+			prepare('host');
+		}, 2000);
+		return () => clearTimeout(timer);
 	});
 </script>
 
@@ -31,17 +37,13 @@
 >
 	<div class="bg-night text-on-night border-ink max-lg:border-b-2 lg:border-r-2">
 		<div class="relative h-40 overflow-hidden sm:h-56 lg:sticky lg:top-0 lg:h-dvh">
-			{#if art}
-				<div class="printing absolute inset-0">
-					<LivingPlate {art} />
-				</div>
-				<div class="bg-night absolute bottom-0 left-0 flex items-center">
-					<MotionToggle />
-					<p class="py-1.5 pr-3 text-xs motion-reduce:pl-3 max-lg:hidden" aria-hidden="true">
-						{art.caption}
-					</p>
-				</div>
-			{/if}
+			<LivingPlate {art} />
+			<div class="bg-night absolute bottom-0 left-0 flex items-center">
+				<MotionToggle class="still:pl-3" />
+				<p class="still:pl-3 py-1.5 pr-3 text-xs max-lg:hidden" aria-hidden="true">
+					{art.caption}
+				</p>
+			</div>
 		</div>
 	</div>
 
